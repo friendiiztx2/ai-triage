@@ -106,11 +106,58 @@ export async function POST(request: NextRequest) {
 
     // Cache the quota for this server instance (the source of truth is the activity_logs entry below)
     setCompanyQuotaInMemory(newCompanyId, resolvedQuota);
-    try {
-      await db.from('companies').update({ quota: resolvedQuota }).eq('id', newCompanyId);
-    } catch {}
+    // The bot enforces the quota and Telegram group limit from package_tier / custom_quota /
+    // telegram_group_limit, so save the chosen package there too (without it every new company is Starter).
+    const tierGroupLimits: Record<string, number | null> = { starter: 0, pro: 1, enterprise: 3, custom: null };
+    const isStandardTier = ['starter', 'pro', 'enterprise'].includes(pkgInfo.id) && resolvedQuota === pkgInfo.quota;
+    const { error: packageErr } = await db
+      .from('companies')
+      .update({
+        package_tier: isStandardTier ? pkgInfo.id : 'custom',
+        custom_quota: isStandardTier || pkgInfo.isUnlimited ? null : resolvedQuota,
+        telegram_group_limit: isStandardTier ? tierGroupLimits[pkgInfo.id] : null,
+        package_status: 'active',
+      })
+      .eq('id', newCompanyId);
+    if (packageErr) {
+      warnings.push('บันทึกแพ็กเกจให้บอตไม่สำเร็จ บอตจะนับเป็น Starter จนกว่าจะแก้');
+      console.warn('Package save warning:', packageErr.message);
+    }
 
-    // 2. Seed Default Categories for the new company
+    // 2. Categories: copy the full set (with embeddings) from the template company, the oldest one,
+    // the same source the bot clones from. Triage is tuned on this set; three generic categories
+    // without embeddings classify poorly. Fall back to the generic three if the template can't be read.
+    let copiedTemplate = false;
+    const { data: templateCompany } = await db
+      .from('companies')
+      .select('id')
+      .neq('id', newCompanyId)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (templateCompany) {
+      const { data: templates } = await db
+        .from('categories')
+        .select('id, name, name_en, description, embedding')
+        .eq('company_id', templateCompany.id);
+      if (templates && templates.length > 0) {
+        const rows = templates.map((cat) => {
+          const rawId = cat.id.includes(':') ? cat.id.split(':').slice(1).join(':') : cat.id;
+          return {
+            id: `${newCompanyId}:${rawId}`,
+            company_id: newCompanyId,
+            name: cat.name,
+            name_en: cat.name_en,
+            description: cat.description,
+            embedding: cat.embedding,
+          };
+        });
+        const { error: copyErr } = await db.from('categories').upsert(rows);
+        if (copyErr) console.warn('Template category copy warning:', copyErr.message);
+        else copiedTemplate = true;
+      }
+    }
+
     const defaultCategories = [
       {
         id: `${cleanDomain}_general_inquiry`,
@@ -132,10 +179,10 @@ export async function POST(request: NextRequest) {
       },
     ];
 
-    try {
-      await db.from('categories').insert(defaultCategories);
-    } catch (catErr) {
-      console.warn('Initial category seed warning:', catErr);
+    if (!copiedTemplate) {
+      warnings.push('คัดลอกหมวดปัญหาชุดหลักไม่สำเร็จ ใช้หมวดพื้นฐาน 3 หมวดแทน');
+      const { error: seedErr } = await db.from('categories').insert(defaultCategories);
+      if (seedErr) console.warn('Initial category seed warning:', seedErr.message);
     }
 
     let createdAdminInfo: { name: string; email: string; password: string; role: string } | null = null;
