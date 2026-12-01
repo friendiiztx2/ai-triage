@@ -129,23 +129,19 @@ export default function ChatQuickTabs({
           ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 font-bold'
           : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500',
     },
-    ...(failedCount > 0 || statusFilter === 'failed'
-      ? [
-          {
-            id: 'failed' as const,
-            label: language === 'th' ? 'วิเคราะห์ไม่สำเร็จ' : 'Failed',
-            icon: AlertOctagon,
-            count: failedCount,
-            isActive: statusFilter === 'failed',
-            activeClass: 'bg-rose-700 text-white shadow-xs font-semibold',
-            inactiveIconColor: failedCount > 0 ? 'text-rose-600' : 'text-neutral-400',
-            countClass:
-              failedCount > 0
-                ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 font-bold'
-                : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500',
-          },
-        ]
-      : []),
+    {
+      id: 'failed' as const,
+      label: language === 'th' ? 'วิเคราะห์ไม่สำเร็จ' : 'Failed',
+      icon: AlertOctagon,
+      count: failedCount,
+      isActive: statusFilter === 'failed',
+      activeClass: 'bg-rose-700 text-white shadow-xs font-semibold',
+      inactiveIconColor: failedCount > 0 ? 'text-rose-600' : 'text-neutral-400',
+      countClass:
+        failedCount > 0
+          ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 font-bold'
+          : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500',
+    },
     {
       id: 'image-with-text' as const,
       label: language === 'th' ? 'ดูรูปแนบ' : 'Attached Img',
