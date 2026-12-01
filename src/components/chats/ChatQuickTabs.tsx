@@ -6,6 +6,8 @@ import {
   Clock,
   Image as ImageIcon,
   Calendar,
+  AlertOctagon,
+  Paperclip,
 } from 'lucide-react';
 import DatePicker from '@/components/ui/DatePicker';
 import SelectDropdown from '@/components/ui/SelectDropdown';
@@ -15,6 +17,7 @@ export interface ChatQuickTabsProps {
   urgentCount: number;
   highCount?: number;
   pendingAuditCount?: number;
+  failedCount?: number;
   imageCount?: number;
   imageWithTextCount?: number;
   imageOnlyCount?: number;
@@ -28,6 +31,7 @@ export interface ChatQuickTabsProps {
       | 'urgent'
       | 'high'
       | 'unverified'
+      | 'failed'
       | 'has-image'
       | 'image-with-text'
       | 'image-only'
@@ -48,6 +52,7 @@ export default function ChatQuickTabs({
   urgentCount,
   highCount = 0,
   pendingAuditCount = 0,
+  failedCount = 0,
   imageWithTextCount = 0,
   imageOnlyCount = 0,
   statusFilter,
@@ -124,10 +129,27 @@ export default function ChatQuickTabs({
           ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 font-bold'
           : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500',
     },
+    ...(failedCount > 0 || statusFilter === 'failed'
+      ? [
+          {
+            id: 'failed' as const,
+            label: language === 'th' ? 'วิเคราะห์ไม่สำเร็จ' : 'Failed',
+            icon: AlertOctagon,
+            count: failedCount,
+            isActive: statusFilter === 'failed',
+            activeClass: 'bg-rose-700 text-white shadow-xs font-semibold',
+            inactiveIconColor: failedCount > 0 ? 'text-rose-600' : 'text-neutral-400',
+            countClass:
+              failedCount > 0
+                ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 font-bold'
+                : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500',
+          },
+        ]
+      : []),
     {
       id: 'image-with-text' as const,
       label: language === 'th' ? 'ดูรูปแนบ' : 'Attached Img',
-      icon: ImageIcon,
+      icon: Paperclip,
       count: imageWithTextCount,
       isActive: isImageWithTextActive,
       activeClass:
@@ -201,11 +223,16 @@ export default function ChatQuickTabs({
       <div className="hidden md:flex flex-wrap items-center gap-1">
         {tabs.map((tab) => {
           const Icon = tab.icon;
+          // Every queue except "all" is icon + count; the name shows on hover and to screen readers
+          const iconOnly = tab.id !== 'all';
           return (
             <button
               key={tab.id}
               type="button"
               onClick={() => onSelectTab(tab.id)}
+              title={iconOnly ? tab.label : undefined}
+              aria-label={iconOnly ? `${tab.label} ${tab.count}` : undefined}
+              aria-pressed={tab.isActive}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer select-none ${
                 tab.isActive
                   ? tab.activeClass
@@ -213,7 +240,7 @@ export default function ChatQuickTabs({
               }`}
             >
               <Icon size={13} className={tab.isActive ? 'text-white' : tab.inactiveIconColor} />
-              <span>{tab.label}</span>
+              {!iconOnly && <span>{tab.label}</span>}
               <span
                 className={`px-1.5 py-0.2 rounded-full text-xs font-mono tabular-nums ${
                   tab.isActive ? 'bg-white/25 text-white font-bold' : tab.countClass

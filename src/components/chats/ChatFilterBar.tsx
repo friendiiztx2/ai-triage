@@ -99,9 +99,11 @@ export default function ChatFilterBar({
   const getStatusName = (st: string) => {
     switch (st) {
       case 'pending':
-        return language === 'th' ? '⏳ รอดำเนินการ' : '⏳ Pending';
+        return language === 'th' ? '⏳ รอวิเคราะห์' : '⏳ Pending';
       case 'completed':
-        return language === 'th' ? '✓ ดำเนินการแล้ว' : '✓ Completed';
+        return language === 'th' ? '✓ วิเคราะห์แล้ว' : '✓ Analyzed';
+      case 'failed':
+        return language === 'th' ? '⚠ วิเคราะห์ไม่สำเร็จ' : '⚠ Failed';
       default:
         return st;
     }
@@ -175,8 +177,9 @@ export default function ChatFilterBar({
               onChange={onStatusChange}
               options={[
                 { value: 'all', label: language === 'th' ? 'สถานะ: ทั้งหมด' : 'Status: All' },
-                { value: 'pending', label: language === 'th' ? '⏳ รอดำเนินการ' : '⏳ Pending' },
-                { value: 'completed', label: language === 'th' ? '✓ ดำเนินการแล้ว' : '✓ Completed' },
+                { value: 'pending', label: language === 'th' ? '⏳ รอวิเคราะห์' : '⏳ Pending' },
+                { value: 'completed', label: language === 'th' ? '✓ วิเคราะห์แล้ว' : '✓ Analyzed' },
+                { value: 'failed', label: language === 'th' ? '⚠ วิเคราะห์ไม่สำเร็จ' : '⚠ Failed' },
               ]}
             />
           </div>

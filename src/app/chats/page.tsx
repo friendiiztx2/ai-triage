@@ -12,6 +12,7 @@ import {
   isImageWithTextChat,
   isImageOnlyChat,
   getChatAuditState,
+  isFailedChat,
 } from '@/lib/chatFilters';
 import { submitApproveAI, submitChatFeedback } from '@/lib/chatFeedback';
 import { exportChatsToCSV, exportChatsToGoogleSheets } from '@/lib/chatExport';
@@ -294,6 +295,37 @@ function ChatsPageContent() {
     return pri === 'low' || issueMatch;
   }).length;
   const pendingAuditCount = timeframeFilteredChats.filter((c) => getChatAuditState(c) === 'unverified').length;
+  const failedCount = timeframeFilteredChats.filter(isFailedChat).length;
+  const failedInView = statusFilter === 'failed' ? filteredChats.filter(isFailedChat) : [];
+
+  // Retry: set the chats back to pending; the bot sees the change in realtime and analyses them again
+  const [retrying, setRetrying] = useState(false);
+  const [retryNotice, setRetryNotice] = useState<string | null>(null);
+  const handleRetryFailed = async (ids: string[]) => {
+    if (ids.length === 0 || retrying) return;
+    setRetrying(true);
+    setRetryNotice(null);
+    try {
+      const res = await fetch('/api/chats', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, status: 'pending' }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !Array.isArray(data)) throw new Error('update failed');
+      const done = new Set(data.map((c: { id: string }) => c.id));
+      setChats((prev) => prev.map((c) => (done.has(c.id) ? { ...c, status: 'pending' } : c)));
+      setRetryNotice(
+        language === 'th'
+          ? `ส่ง ${done.size} แชตกลับไปให้ AI วิเคราะห์ใหม่แล้ว ผลจะขึ้นในไม่กี่นาที`
+          : `Sent ${done.size} chats back for analysis; results appear in a few minutes`
+      );
+    } catch {
+      setRetryNotice(language === 'th' ? 'ส่งวิเคราะห์ใหม่ไม่สำเร็จ กรุณาลองอีกครั้ง' : 'Could not resend the chats; please try again');
+    } finally {
+      setRetrying(false);
+    }
+  };
   const imageCount = timeframeFilteredChats.filter(chatHasImage).length;
   const imageWithTextCount = timeframeFilteredChats.filter(isImageWithTextChat).length;
   const imageOnlyCount = timeframeFilteredChats.filter(isImageOnlyChat).length;
@@ -514,6 +546,7 @@ function ChatsPageContent() {
           urgentCount={urgentCount}
           highCount={highCount}
           pendingAuditCount={pendingAuditCount}
+          failedCount={failedCount}
           imageCount={imageCount}
           imageWithTextCount={imageWithTextCount}
           imageOnlyCount={imageOnlyCount}
@@ -558,6 +591,15 @@ function ChatsPageContent() {
                 setAuditFilter('unverified');
                 setPriorityFilter('all');
                 setStatusFilter('all');
+                setTagFilter('all');
+              }
+            } else if (tab === 'failed') {
+              if (statusFilter === 'failed') {
+                setStatusFilter('all');
+              } else {
+                setStatusFilter('failed');
+                setPriorityFilter('all');
+                setAuditFilter('all');
                 setTagFilter('all');
               }
             } else if (tab === 'has-image' || tab === 'image') {
@@ -632,6 +674,35 @@ function ChatsPageContent() {
         />
         </div>
       </div>
+
+      {/* 1b. Failed queue: explain and offer a retry */}
+      {statusFilter === 'failed' && (
+        <div className="mb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-rose-500/25 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm">
+          <div className="min-w-0 text-rose-900 dark:text-rose-100">
+            <p className="font-semibold">
+              {language === 'th'
+                ? `แชตที่ AI วิเคราะห์ไม่สำเร็จ ${failedInView.length} แชต`
+                : `${failedInView.length} chats the AI could not analyse`}
+            </p>
+            <p className="text-xs text-rose-800/80 dark:text-rose-200/80">
+              {retryNotice ??
+                (language === 'th'
+                  ? 'ระบบไม่วิเคราะห์ซ้ำให้เอง กดวิเคราะห์ใหม่เมื่อแก้สาเหตุแล้ว (แชตที่ขึ้นว่าโควตาเต็ม จะวิเคราะห์ได้เมื่ออัปเกรดแพ็กเกจหรือขึ้นรอบเดือนใหม่)'
+                  : 'The system does not retry these by itself. Retry once the cause is fixed (quota-full chats need an upgrade or the next billing month).')}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleRetryFailed(failedInView.map((c) => c.id))}
+            disabled={retrying || failedInView.length === 0}
+            className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          >
+            {retrying
+              ? language === 'th' ? 'กำลังส่ง…' : 'Sending…'
+              : language === 'th' ? `วิเคราะห์ใหม่ทั้งหมด (${failedInView.length})` : `Retry all (${failedInView.length})`}
+          </button>
+        </div>
+      )}
 
       {/* 2. High-Efficiency 5-Column Chat Triage Table */}
       <ChatTable

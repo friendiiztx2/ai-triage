@@ -89,6 +89,11 @@ export function getChatAuditState(c: any): 'unverified' | 'confirmed' | 'correct
   return 'unverified';
 }
 
+/** Chats the AI could not analyse (error or monthly quota); the bot never retries these on its own. */
+export function isFailedChat(c: { status?: string | null } | null | undefined): boolean {
+  return c?.status === 'failed' || c?.status === 'quota_exceeded';
+}
+
 export function filterChats(chats: any[], criteria: ChatFilterCriteria): any[] {
   let result = chats;
 
@@ -109,9 +114,12 @@ export function filterChats(chats: any[], criteria: ChatFilterCriteria): any[] {
     });
   }
 
-  // Status
+  // Status ("failed" also covers chats the monthly quota held back: both need a manual retry)
   if (criteria.statusFilter && criteria.statusFilter !== 'all') {
-    result = result.filter((c) => (c.status || 'pending') === criteria.statusFilter);
+    result =
+      criteria.statusFilter === 'failed'
+        ? result.filter(isFailedChat)
+        : result.filter((c) => (c.status || 'pending') === criteria.statusFilter);
   }
 
   // Priority

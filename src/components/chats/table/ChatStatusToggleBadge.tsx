@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Clock, Loader2 } from 'lucide-react';
+import { AlertOctagon, CheckCircle2, Clock, Loader2 } from 'lucide-react';
 
 interface ChatStatusToggleBadgeProps {
   status: string;
@@ -14,6 +14,23 @@ export default function ChatStatusToggleBadge({
   const normStatus = (status || '').toLowerCase().trim();
   const isCompleted = normStatus === 'completed' || normStatus === 'วิเคราะห์แล้ว' || normStatus === 'resolved';
   const isProcessing = normStatus === 'processing' || normStatus === 'กำลังวิเคราะห์';
+
+  if (normStatus === 'failed' || normStatus === 'quota_exceeded') {
+    const quota = normStatus === 'quota_exceeded';
+    return (
+      <span
+        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-xs font-medium border bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20 select-none"
+        title={
+          quota
+            ? language === 'th' ? 'โควตาแชตของเดือนนี้เต็ม AI จึงยังไม่วิเคราะห์' : 'Monthly chat quota reached; not analysed'
+            : language === 'th' ? 'AI วิเคราะห์ไม่สำเร็จ กดวิเคราะห์ใหม่ได้จากแท็บวิเคราะห์ไม่สำเร็จ' : 'AI analysis failed; retry from the Failed tab'
+        }
+      >
+        <AlertOctagon size={11} className="text-rose-500 shrink-0" />
+        <span>{quota ? (language === 'th' ? 'โควตาเต็ม' : 'Quota full') : (language === 'th' ? 'วิเคราะห์ไม่สำเร็จ' : 'Failed')}</span>
+      </span>
+    );
+  }
 
   if (isCompleted) {
     return (
