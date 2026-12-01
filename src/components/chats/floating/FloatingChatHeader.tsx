@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { customerDisplayName as displayCustomerName, isPlaceholderCustomerName } from '@/lib/customerName';
 import { Minus, Square, X, User, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface FloatingChatHeaderProps {
@@ -32,10 +33,11 @@ export default function FloatingChatHeader({
   onNavigatePrev,
   onNavigateNext,
 }: FloatingChatHeaderProps) {
-  const customerDisplayName =
-    customerInfo?.name ||
-    chat.customer_name ||
-    (`ลูกค้า #${chat.customer_id || chat.id?.substring(0, 8)}`);
+  const customerDisplayName = displayCustomerName(
+    isPlaceholderCustomerName(customerInfo?.name) ? chat.customer_name : customerInfo?.name,
+    chat.customer_id,
+    chat.id
+  );
 
   return (
     <div 

@@ -4,16 +4,12 @@ import { Layers, ArrowUpRight, ChevronDown, ChevronUp } from 'lucide-react';
 import { useLanguage } from '@/components/LanguageContext';
 import AiPerformanceAuditCard from './AiPerformanceAuditCard';
 import { chatsTimeframeQuery, withQuery } from '@/lib/chatLinks';
+import type { AiMetrics } from '@/lib/dashboardMetrics';
 
 export interface DashboardCategoryBreakdownProps {
   sortedChartData: Array<{ name: string; value: number; id: string }>;
   otherCount: number;
-  aiMetrics: {
-    accuracyRate: string;
-    totalAudited: number;
-    confirmedCount: number;
-    correctedCount: number;
-  };
+  aiMetrics: AiMetrics;
   dateRange: string;
   startDate?: string;
   endDate?: string;

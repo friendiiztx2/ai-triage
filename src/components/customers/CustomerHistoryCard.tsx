@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { customerDisplayName } from '@/lib/customerName';
 import Link from 'next/link';
 import { X, RefreshCw, Inbox, Clock } from 'lucide-react';
 import { getCategoryLabel } from '@/lib/categories';
@@ -32,7 +33,7 @@ export default function CustomerHistoryCard({
           </span>
           <div>
             <h3 className="font-semibold text-neutral-800 dark:text-neutral-100 text-xs flex items-center gap-1.5">
-              {cust.name}
+              {customerDisplayName(cust.name, cust.id)}
             </h3>
             <span className="text-xs text-neutral-400 dark:text-neutral-500 font-mono">
               {cust.phone || cust.email || cust.id}

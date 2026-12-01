@@ -75,6 +75,7 @@ function ChatsPageContent() {
     const qParam = searchParams.get('q') || searchParams.get('search');
     const catParam = searchParams.get('category');
     const tagParam = searchParams.get('tag');
+    const auditParam = searchParams.get('audit');
     const openParam = searchParams.get('open') || searchParams.get('open_chat') || searchParams.get('chat_id');
 
     if (statusParam) setStatusFilter(statusParam);
@@ -88,6 +89,9 @@ function ChatsPageContent() {
     if (qParam) setSearchQuery(qParam);
     if (catParam) setCategoryFilter(catParam);
     if (tagParam) setTagFilter(tagParam);
+    if (auditParam === 'unverified' || auditParam === 'confirmed' || auditParam === 'corrected') {
+      setAuditFilter(auditParam);
+    }
 
     if (openParam) {
       if (!timeframeParam) setDateFilterTemp('all');

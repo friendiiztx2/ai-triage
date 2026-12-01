@@ -104,7 +104,7 @@ export default function UsageQuotasPage() {
   const handleExportCSV = () => {
     if (!data?.history || data.history.length === 0) return;
 
-    const headers = ['รอบเดือน,โควต้าที่จัดสรร (ข้อความ),ข้อความที่ใช้จริง,ร้อยละการใช้งาน (%),สถานะ'];
+    const headers = ['รอบเดือน,โควต้าที่จัดสรร (แชต),แชตที่ใช้จริง,ร้อยละการใช้งาน (%),สถานะ'];
     const rows = data.history.map((h: any) => {
       const quotaLabel = h.is_unlimited || h.quota === -1 ? 'ไม่จำกัด (Custom)' : h.quota.toLocaleString();
       const percentLabel = h.is_unlimited || h.quota === -1 ? 'ไม่จำกัด' : `${h.percent}%`;
@@ -284,8 +284,8 @@ export default function UsageQuotasPage() {
               <p className="text-xs text-purple-800/80 dark:text-purple-300/80 mt-0.5">
                 {language === 'th' ? (
                   <>
-                    บริษัท <strong>{targetComp?.name}</strong> ใช้งานแพ็กเกจแบบไม่จำกัดข้อความ (ใช้งานแล้ว{' '}
-                    <strong>{usedMessages.toLocaleString()}</strong> ข้อความในรอบบิลนี้)
+                    บริษัท <strong>{targetComp?.name}</strong> ใช้งานแพ็กเกจแบบไม่จำกัดจำนวนแชต (ใช้งานแล้ว{' '}
+                    <strong>{usedMessages.toLocaleString()}</strong> แชตในรอบบิลนี้)
                     ระบบจะไม่จำกัดโควต้าและไม่มีการระงับการใช้งาน
                   </>
                 ) : (
@@ -334,8 +334,8 @@ export default function UsageQuotasPage() {
                   <>
                     บริษัท <strong>{targetComp?.name}</strong> ใช้งานไปแล้ว{' '}
                     <strong>{usedMessages.toLocaleString()}</strong> จาก{' '}
-                    <strong>{monthlyQuota.toLocaleString()}</strong> ข้อความ (เหลืออีกเพียง{' '}
-                    {remainingMessages?.toLocaleString()} ข้อความ) เสี่ยงต่อการระงับข้อความอัตโนมัติหากเกิน 100%
+                    <strong>{monthlyQuota.toLocaleString()}</strong> แชต (เหลืออีกเพียง{' '}
+                    {remainingMessages?.toLocaleString()} แชต) AI จะหยุดวิเคราะห์แชตใหม่หากเกิน 100%
                   </>
                 ) : (
                   <>
@@ -383,7 +383,7 @@ export default function UsageQuotasPage() {
                 {language === 'th' ? (
                   <>
                     บริษัท <strong>{targetComp?.name}</strong> ใช้งานถึง 80% ของโควต้าประจำเดือนแล้ว (เหลืออีก{' '}
-                    {remainingMessages?.toLocaleString()} ข้อความ ในอีก {data?.daysRemaining || 0} วัน)
+                    {remainingMessages?.toLocaleString()} แชต ในอีก {data?.daysRemaining || 0} วัน)
                     กรุณาวางแผนขยายแพ็กเกจล่วงหน้า
                   </>
                 ) : (
@@ -418,7 +418,7 @@ export default function UsageQuotasPage() {
               {language === 'th' ? (
                 <>
                   สถานะการใช้งานของ <strong>{targetComp?.name}</strong> อยู่ในเกณฑ์ปกติ (ใช้ไป {percentUsed}%)
-                  พร้อมใช้งานได้อีก <strong>{remainingMessages?.toLocaleString()}</strong> ข้อความในรอบเดือนนี้
+                  พร้อมใช้งานได้อีก <strong>{remainingMessages?.toLocaleString()}</strong> แชตในรอบเดือนนี้
                 </>
               ) : (
                 <>
@@ -488,7 +488,7 @@ export default function UsageQuotasPage() {
                   {isUnlimited
                     ? t('quotaUnlimitedPlan')
                     : language === 'th'
-                    ? `คงเหลือ ${remainingMessages?.toLocaleString()} ข้อความ`
+                    ? `คงเหลือ ${remainingMessages?.toLocaleString()} แชต`
                     : `${remainingMessages?.toLocaleString()} messages remaining`}
                 </p>
               </div>
@@ -595,7 +595,7 @@ export default function UsageQuotasPage() {
             {isUnlimited
               ? (language === 'th' ? 'ไม่จำกัดโควต้าต่อวัน' : 'No daily limit')
               : (language === 'th'
-                  ? `เกณฑ์แนะนำ: ~${Math.round(monthlyQuota / (data?.totalDaysInMonth || 30)).toLocaleString()} ข้อความ/วัน`
+                  ? `เกณฑ์แนะนำ: ~${Math.round(monthlyQuota / (data?.totalDaysInMonth || 30)).toLocaleString()} แชต/วัน`
                   : `Target: ~${Math.round(monthlyQuota / (data?.totalDaysInMonth || 30)).toLocaleString()} messages/day`)}
           </p>
         </div>
@@ -645,7 +645,7 @@ export default function UsageQuotasPage() {
             <div className="flex items-center gap-3 text-xs text-neutral-400">
               <span className="flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-xs bg-brand-500 inline-block" />
-                {language === 'th' ? 'ข้อความที่ใช้' : 'Messages Used'}
+                {language === 'th' ? 'แชตที่ใช้' : 'Messages Used'}
               </span>
               {!isUnlimited && (
                 <span className="flex items-center gap-1">

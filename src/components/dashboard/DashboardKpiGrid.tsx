@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { MessageSquare, Clock, AlertTriangle, Sparkles, ArrowUpRight } from 'lucide-react';
 import { chatsTimeframeQuery, withQuery } from '@/lib/chatLinks';
+import type { AiMetrics } from '@/lib/dashboardMetrics';
 
 export interface DashboardKpiGridProps {
   stats: {
@@ -11,12 +12,7 @@ export interface DashboardKpiGridProps {
     highOnlyCount: number;
     totalCustomers: number;
   };
-  aiMetrics: {
-    accuracyRate: string;
-    totalAudited: number;
-    confirmedCount: number;
-    correctedCount: number;
-  };
+  aiMetrics: AiMetrics;
   dateRange: string;
   startDate?: string;
   endDate?: string;
@@ -140,15 +136,42 @@ export default function DashboardKpiGrid({
         </div>
         <div className="flex items-baseline justify-between">
           <div className="text-lg sm:text-2xl font-semibold font-mono tracking-tight text-neutral-900 dark:text-neutral-100 tabular-nums">
-            {aiMetrics.accuracyRate}%
+            {aiMetrics.accuracyRate ? `${aiMetrics.accuracyRate}%` : '—'}
           </div>
-          <span className="hidden sm:inline text-xs font-mono px-1.5 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-medium">
-            {language === 'th' ? 'ปกติ' : 'Nominal'}
-          </span>
+          {aiMetrics.accuracyRate && (
+            <span
+              className={`hidden sm:inline text-xs font-mono px-1.5 py-0.5 rounded-lg font-medium border ${
+                parseFloat(aiMetrics.accuracyRate) >= 85
+                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                  : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+              }`}
+            >
+              {parseFloat(aiMetrics.accuracyRate) >= 85
+                ? language === 'th' ? 'ปกติ' : 'Nominal'
+                : language === 'th' ? 'ควรตรวจสอบ' : 'Check'}
+            </span>
+          )}
         </div>
-        <div className="hidden sm:flex items-center justify-between text-xs text-neutral-400 dark:text-neutral-500 mt-2">
-          <span>{language === 'th' ? `ตรวจแล้ว ${aiMetrics.totalAudited} เคส` : `Audited ${aiMetrics.totalAudited}`}</span>
-          <span className="font-mono text-neutral-600 dark:text-neutral-400">✓ {aiMetrics.confirmedCount}</span>
+        <div className="hidden sm:flex items-center justify-between gap-2 text-xs text-neutral-400 dark:text-neutral-500 mt-2">
+          <span>
+            {aiMetrics.totalAudited > 0
+              ? language === 'th'
+                ? `จากที่ตรวจแล้ว ${aiMetrics.totalAudited} เคส`
+                : `From ${aiMetrics.totalAudited} reviewed`
+              : language === 'th'
+                ? 'ยังไม่มีเคสที่ตรวจทาน'
+                : 'No reviewed cases yet'}
+          </span>
+          {aiMetrics.pendingReviewCount > 0 && (
+            <Link
+              href={withQuery('/chats?audit=unverified', timeQuery)}
+              className="font-mono text-amber-600 dark:text-amber-400 hover:underline"
+            >
+              {language === 'th'
+                ? `รอตรวจ ${aiMetrics.pendingReviewCount}`
+                : `${aiMetrics.pendingReviewCount} to review`}
+            </Link>
+          )}
         </div>
       </div>
     </div>

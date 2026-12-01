@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { customerDisplayName } from '@/lib/customerName';
 import { Search, User, RefreshCw, ChevronRight } from 'lucide-react';
 
 interface CustomerListPanelProps {
@@ -65,11 +66,11 @@ export default function CustomerListPanel({
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full bg-brand-600 flex items-center justify-center font-medium text-white text-xs shadow-xs shrink-0">
-                      {cust.name?.charAt(0) || 'C'}
+                      {customerDisplayName(cust.name, cust.id).charAt(0)}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-xs text-neutral-800 dark:text-neutral-200 block">{cust.name}</span>
+                        <span className="font-semibold text-xs text-neutral-800 dark:text-neutral-200 block" title={cust.id}>{customerDisplayName(cust.name, cust.id)}</span>
                         {isOpened && (
                           <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-955/60 dark:text-brand-300 border border-brand-600/20">
                             กำลังเปิด

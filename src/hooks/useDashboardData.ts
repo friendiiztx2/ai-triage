@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { calculateDashboardMetrics } from '@/lib/dashboardMetrics';
+import { calculateDashboardMetrics, EMPTY_AI_METRICS, type AiMetrics } from '@/lib/dashboardMetrics';
 
 interface UseDashboardDataParams {
   dateRange: string;
@@ -27,12 +27,7 @@ export function useDashboardData({ dateRange, startDate, endDate, language }: Us
     totalCustomers: 0,
   });
 
-  const [aiMetrics, setAiMetrics] = useState({
-    accuracyRate: '100.0',
-    totalAudited: 0,
-    confirmedCount: 0,
-    correctedCount: 0,
-  });
+  const [aiMetrics, setAiMetrics] = useState<AiMetrics>(EMPTY_AI_METRICS);
 
   const [chartData, setChartData] = useState<Array<{ name: string; value: number; id: string }>>([]);
   const [timeSeriesData, setTimeSeriesData] = useState<any[]>([]);

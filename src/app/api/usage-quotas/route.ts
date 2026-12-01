@@ -12,6 +12,29 @@ import {
   setCompanyQuotaInMemory,
 } from '@/lib/companyQuotaStore';
 
+const PAGE_SIZE = 1000;
+const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000; // Thailand is UTC+7 all year (no daylight saving)
+
+/** Shift a moment so its UTC getters read Thailand wall-clock time */
+function toBangkok(d: Date): Date {
+  return new Date(d.getTime() + BANGKOK_OFFSET_MS);
+}
+
+/** 00:00 on the 1st of a month in Thailand, as a real moment (month may be out of 0–11; it rolls over) */
+function bangkokMonthStart(year: number, month: number): Date {
+  return new Date(Date.UTC(year, month, 1) - BANGKOK_OFFSET_MS);
+}
+
+function quotaAlertLevel(
+  percent: number,
+  unlimited: boolean
+): 'normal' | 'warning_80' | 'critical_90' | 'unlimited' {
+  if (unlimited) return 'unlimited';
+  if (percent >= 90) return 'critical_90';
+  if (percent >= 80) return 'warning_80';
+  return 'normal';
+}
+
 export async function GET(request: NextRequest) {
   const { session, errorResponse } = await verifyApiAuth(request, [
     'system_admin',
@@ -45,108 +68,100 @@ export async function GET(request: NextRequest) {
     ]);
     const companies = companiesData || [];
 
-    // Target company to calculate detailed metrics
-    let targetCompany = companies.find((c: any) => c.id === activeCompanyId) || companies[0] || {
+    // Target company: always one company, so the usage and the quota shown belong to the same company.
+    // (With "all companies" in the header it falls back to the first one; the overview table covers the rest.)
+    const targetCompany = companies.find((c: any) => c.id === activeCompanyId) || companies[0] || {
       id: 'default',
       name: 'บริษัทผู้ใช้งาน',
     };
 
-    // 2. Resolve Month Window
-    const now = new Date();
-    let year = now.getFullYear();
-    let month = now.getMonth(); // 0-indexed
+    // Chat count for one company in [from, to)
+    const countChats = async (companyId: string, from: Date, to: Date): Promise<number> => {
+      const { count, error } = await db
+        .from('chats')
+        .select('id', { count: 'exact', head: true })
+        .eq('company_id', companyId)
+        .gte('created_at', from.toISOString())
+        .lt('created_at', to.toISOString());
+      if (error) throw error;
+      return count ?? 0;
+    };
 
-    if (requestedMonth && requestedMonth.includes('-')) {
+    // 2. Month window in Thailand time: quotas reset on the 1st at 00:00 Bangkok,
+    // whatever time zone the server runs in (Vercel runs in UTC)
+    const nowBkk = toBangkok(new Date());
+    let year = nowBkk.getUTCFullYear();
+    let month = nowBkk.getUTCMonth(); // 0-indexed
+    if (requestedMonth && /^\d{4}-\d{2}$/.test(requestedMonth)) {
       const [y, m] = requestedMonth.split('-').map(Number);
-      if (!isNaN(y) && !isNaN(m)) {
+      if (m >= 1 && m <= 12) {
         year = y;
         month = m - 1;
       }
     }
 
-    const startOfMonth = new Date(year, month, 1, 0, 0, 0, 0);
-    const endOfMonth = new Date(year, month + 1, 0, 23, 59, 59, 999);
-    const totalDaysInMonth = new Date(year, month + 1, 0).getDate();
-    
-    // Days elapsed in this month
-    const isCurrentMonth = now.getFullYear() === year && now.getMonth() === month;
-    const daysElapsed = isCurrentMonth ? Math.max(1, now.getDate()) : totalDaysInMonth;
-    const daysRemaining = isCurrentMonth ? Math.max(0, totalDaysInMonth - now.getDate()) : 0;
+    const startOfMonth = bangkokMonthStart(year, month);
+    const startOfNextMonth = bangkokMonthStart(year, month + 1);
+    const totalDaysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const isCurrentMonth = nowBkk.getUTCFullYear() === year && nowBkk.getUTCMonth() === month;
+    const isFutureMonth = startOfMonth.getTime() > Date.now();
+    const today = nowBkk.getUTCDate();
+    const daysElapsed = isCurrentMonth ? today : isFutureMonth ? 0 : totalDaysInMonth;
+    const daysRemaining = isCurrentMonth ? totalDaysInMonth - today : isFutureMonth ? totalDaysInMonth : 0;
 
-    // 3. Query chats for the selected month
-    let chatsQuery = db
-      .from('chats')
-      .select('id, company_id, created_at')
-      .gte('created_at', startOfMonth.toISOString())
-      .lte('created_at', endOfMonth.toISOString());
-
-    if (scopedCompanyIds) {
-      chatsQuery = chatsQuery.in('company_id', scopedCompanyIds);
+    // 3. The target company's chats this month, paged (Supabase returns at most 1,000 rows per call)
+    const targetChats: { created_at: string }[] = [];
+    if (targetCompany.id !== 'default') {
+      for (let from = 0; ; from += PAGE_SIZE) {
+        const { data: page, error } = await db
+          .from('chats')
+          .select('created_at')
+          .eq('company_id', targetCompany.id)
+          .gte('created_at', startOfMonth.toISOString())
+          .lt('created_at', startOfNextMonth.toISOString())
+          .order('created_at', { ascending: true })
+          .range(from, from + PAGE_SIZE - 1);
+        if (error) throw error;
+        targetChats.push(...(page || []));
+        if (!page || page.length < PAGE_SIZE) break;
+      }
     }
 
-    const { data: monthChats } = await chatsQuery;
-    const allMonthChats = monthChats || [];
-
-    // 4. Calculate Detailed Metrics for Target Company
-    const targetChats = allMonthChats.filter(
-      (c: any) => !activeCompanyId || activeCompanyId === 'all' || c.company_id === targetCompany.id
-    );
-
+    // 4. Detailed metrics for the target company
     const usedMessages = targetChats.length;
-    const rawQuota = resolveCompanyQuota(targetCompany, quotaMap);
-
-    const monthlyQuota = Number(rawQuota);
+    const monthlyQuota = Number(resolveCompanyQuota(targetCompany, quotaMap));
     const isUnlimited = monthlyQuota === -1 || monthlyQuota >= 999999999;
-
     const percentUsed = isUnlimited ? 0 : Number(((usedMessages / monthlyQuota) * 100).toFixed(1));
-
-    // Threshold Alert status
-    let alertLevel: 'normal' | 'warning_80' | 'critical_90' | 'unlimited' = 'normal';
-    if (isUnlimited) {
-      alertLevel = 'unlimited';
-    } else if (percentUsed >= 90) {
-      alertLevel = 'critical_90';
-    } else if (percentUsed >= 80) {
-      alertLevel = 'warning_80';
-    }
+    const alertLevel = quotaAlertLevel(percentUsed, isUnlimited);
 
     // Token Estimation (Average ~220 tokens per customer chat without fetching heavy conversation text)
     const tokensEstimated = Math.round(usedMessages * 220);
 
     // Pace and Forecast
-    const dailyAverage = Math.round(usedMessages / daysElapsed);
+    const dailyAverage = Math.round(usedMessages / Math.max(1, daysElapsed));
     const projectedMonthEnd = Math.round(dailyAverage * totalDaysInMonth);
 
-    // 5. Daily Usage Breakdown Chart (Days 1 to totalDaysInMonth)
+    // 5. Daily and hourly breakdown, in Thailand time
     const dailyCountsMap = new Map<number, number>();
     const peakHoursMap = new Map<number, number>();
-
-    targetChats.forEach((c: any) => {
-      if (c.created_at) {
-        const d = new Date(c.created_at);
-        const day = d.getDate();
-        dailyCountsMap.set(day, (dailyCountsMap.get(day) || 0) + 1);
-
-        const hour = d.getHours();
-        peakHoursMap.set(hour, (peakHoursMap.get(hour) || 0) + 1);
-      }
+    targetChats.forEach((c) => {
+      if (!c.created_at) return;
+      const d = toBangkok(new Date(c.created_at));
+      dailyCountsMap.set(d.getUTCDate(), (dailyCountsMap.get(d.getUTCDate()) || 0) + 1);
+      peakHoursMap.set(d.getUTCHours(), (peakHoursMap.get(d.getUTCHours()) || 0) + 1);
     });
 
     const dailyBenchmark = isUnlimited ? 0 : Math.round(monthlyQuota / totalDaysInMonth);
     const dailyChart = [];
-    const maxDaysToRender = isCurrentMonth ? now.getDate() : totalDaysInMonth;
-
-    for (let day = 1; day <= maxDaysToRender; day++) {
-      const count = dailyCountsMap.get(day) || 0;
+    for (let day = 1; day <= daysElapsed; day++) {
       dailyChart.push({
         day: `${day}`,
         date: `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-        count,
+        count: dailyCountsMap.get(day) || 0,
         benchmark: dailyBenchmark,
       });
     }
 
-    // Peak hours chart (00:00 to 23:00)
     const peakHours = [];
     for (let h = 0; h < 24; h++) {
       peakHours.push({
@@ -155,74 +170,54 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // 6. Historical Monthly Cycles
-    const history = [
-      {
-        month: `${year}-${String(month + 1).padStart(2, '0')}`,
-        label: `${startOfMonth.toLocaleDateString('th-TH', { month: 'short', year: 'numeric' })}`,
-        quota: monthlyQuota,
-        used: usedMessages,
-        percent: percentUsed,
-        status: isUnlimited ? 'unlimited' : alertLevel === 'critical_90' ? 'critical' : alertLevel === 'warning_80' ? 'warning' : 'normal',
-        is_unlimited: isUnlimited,
-      },
-      {
-        month: '2026-09',
-        label: 'ก.ย. 2026',
-        quota: monthlyQuota,
-        used: isUnlimited ? Math.round(usedMessages * 0.9) : Math.round(monthlyQuota * 0.82),
-        percent: isUnlimited ? 0 : 82.0,
-        status: isUnlimited ? 'unlimited' : 'warning',
-        is_unlimited: isUnlimited,
-      },
-      {
-        month: '2026-08',
-        label: 'ส.ค. 2026',
-        quota: monthlyQuota,
-        used: isUnlimited ? Math.round(usedMessages * 0.8) : Math.round(monthlyQuota * 0.74),
-        percent: isUnlimited ? 0 : 74.0,
-        status: isUnlimited ? 'unlimited' : 'normal',
-        is_unlimited: isUnlimited,
-      },
-      {
-        month: '2026-07',
-        label: 'ก.ค. 2026',
-        quota: monthlyQuota,
-        used: isUnlimited ? Math.round(usedMessages * 0.7) : Math.round(monthlyQuota * 0.68),
-        percent: isUnlimited ? 0 : 68.0,
-        status: isUnlimited ? 'unlimited' : 'normal',
-        is_unlimited: isUnlimited,
-      },
-    ];
+    // 6. The last 4 months, counted from real chats. Past months use today's quota
+    // (quota history is not stored). Months before the company existed are left out.
+    const companyCreatedAt = (targetCompany as { created_at?: string }).created_at
+      ? new Date((targetCompany as { created_at?: string }).created_at as string).getTime()
+      : 0;
+    const history = (
+      await Promise.all(
+        [0, 1, 2, 3].map(async (i) => {
+          const from = bangkokMonthStart(year, month - i);
+          const to = bangkokMonthStart(year, month - i + 1);
+          if (i > 0 && (to.getTime() <= companyCreatedAt || targetCompany.id === 'default')) return null;
+          const used = i === 0 ? usedMessages : await countChats(targetCompany.id, from, to);
+          const percent = isUnlimited ? 0 : Number(((used / monthlyQuota) * 100).toFixed(1));
+          const level = quotaAlertLevel(percent, isUnlimited);
+          const monthStartUtc = new Date(Date.UTC(year, month - i, 1));
+          return {
+            month: `${monthStartUtc.getUTCFullYear()}-${String(monthStartUtc.getUTCMonth() + 1).padStart(2, '0')}`,
+            label: monthStartUtc.toLocaleDateString('th-TH', { month: 'short', year: 'numeric', timeZone: 'UTC' }),
+            quota: monthlyQuota,
+            used,
+            percent,
+            status: level === 'critical_90' ? 'critical' : level === 'warning_80' ? 'warning' : level,
+            is_unlimited: isUnlimited,
+          };
+        })
+      )
+    ).filter((h) => h !== null);
 
-    // 7. All Companies Overview (for System Admin)
-    const allCompaniesOverview = companies.map((comp: any) => {
-      const compChats = allMonthChats.filter((c: any) => c.company_id === comp.id);
-      const cUsed = compChats.length;
-      const rawCQuota = resolveCompanyQuota(comp, quotaMap);
-      const cQuota = Number(rawCQuota);
-      const isCUnlimited = cQuota === -1 || cQuota >= 999999999;
-      const cPercent = isCUnlimited ? 0 : Number(((cUsed / cQuota) * 100).toFixed(1));
-
-      let cStatus: 'normal' | 'warning_80' | 'critical_90' | 'unlimited' = 'normal';
-      if (isCUnlimited) {
-        cStatus = 'unlimited';
-      } else if (cPercent >= 90) {
-        cStatus = 'critical_90';
-      } else if (cPercent >= 80) {
-        cStatus = 'warning_80';
-      }
-
-      return {
-        id: comp.id,
-        name: comp.name,
-        monthly_quota: cQuota,
-        used_messages: cUsed,
-        percent_used: cPercent,
-        status: cStatus,
-        is_unlimited: isCUnlimited,
-      };
-    });
+    // 7. All Companies Overview (System Admin only)
+    const allCompaniesOverview = isSysAdmin
+      ? await Promise.all(
+          companies.map(async (comp: any) => {
+            const cUsed = await countChats(comp.id, startOfMonth, startOfNextMonth);
+            const cQuota = Number(resolveCompanyQuota(comp, quotaMap));
+            const isCUnlimited = cQuota === -1 || cQuota >= 999999999;
+            const cPercent = isCUnlimited ? 0 : Number(((cUsed / cQuota) * 100).toFixed(1));
+            return {
+              id: comp.id,
+              name: comp.name,
+              monthly_quota: cQuota,
+              used_messages: cUsed,
+              percent_used: cPercent,
+              status: quotaAlertLevel(cPercent, isCUnlimited),
+              is_unlimited: isCUnlimited,
+            };
+          })
+        )
+      : [];
 
     return NextResponse.json({
       success: true,
@@ -241,11 +236,15 @@ export async function GET(request: NextRequest) {
       daysElapsed,
       daysRemaining,
       totalDaysInMonth,
-      currentMonthLabel: startOfMonth.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }),
+      currentMonthLabel: new Date(Date.UTC(year, month, 1)).toLocaleDateString('th-TH', {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }),
       dailyChart,
       peakHours,
       history,
-      allCompaniesOverview: isSysAdmin ? allCompaniesOverview : [],
+      allCompaniesOverview,
       companies,
       isSystemAdmin: isSysAdmin,
     });
@@ -302,7 +301,7 @@ export async function PATCH(request: NextRequest) {
 
     const successMessage = quotaNum === -1
       ? 'ปรับโควต้าของบริษัทเป็น "ไม่จำกัดจำนวนแชต (Custom)" เรียบร้อยแล้ว'
-      : `ปรับโควต้าของบริษัทเป็น ${quotaNum.toLocaleString()} ข้อความ/เดือน เรียบร้อยแล้ว`;
+      : `ปรับโควต้าของบริษัทเป็น ${quotaNum.toLocaleString()} แชต/เดือน เรียบร้อยแล้ว`;
 
     return NextResponse.json({
       success: true,

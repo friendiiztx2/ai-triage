@@ -12,6 +12,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { getCategoryLabel } from '@/lib/categories';
+import { customerDisplayName } from '@/lib/customerName';
 
 interface ChatReportModalProps {
   isOpen: boolean;
@@ -82,7 +83,7 @@ export default function ChatReportModal({
         body: JSON.stringify({
           chat_id: chat.id,
           company_id: chat.company_id || userProfile?.company_id || undefined,
-          customer_name: chat.customer_name || chat.customer_id || 'ลูกค้า',
+          customer_name: customerDisplayName(chat.customer_name, chat.customer_id, chat.id),
           reported_by: userProfile?.name || 'เจ้าหน้าที่',
           reasons: selectedReasons,
           comment: comment.trim(),
@@ -178,7 +179,7 @@ export default function ChatReportModal({
                   <MessageSquare size={12} />
                   <span>แชต: #{chat.id.substring(0, 10)}</span>
                 </span>
-                <span>ลูกค้า: <strong className="text-neutral-800 dark:text-neutral-200">{chat.customer_name || 'ไม่ระบุ'}</strong></span>
+                <span>ลูกค้า: <strong className="text-neutral-800 dark:text-neutral-200">{customerDisplayName(chat.customer_name, chat.customer_id, chat.id)}</strong></span>
               </div>
               <div className="pt-1 flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-300">
                 <span className="text-neutral-400">AI ปัจจุบัน:</span>

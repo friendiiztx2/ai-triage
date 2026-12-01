@@ -1,4 +1,24 @@
 import { getCategoryLabel, getBaseCatId } from './categories';
+import { getChatAuditState } from './chatFilters';
+
+export interface AiMetrics {
+  /** "" while no chat has been reviewed yet (there is nothing to measure) */
+  accuracyRate: string;
+  /** reviewed by a person: confirmedCount + correctedCount */
+  totalAudited: number;
+  confirmedCount: number;
+  correctedCount: number;
+  /** analysed by the AI but not reviewed yet; not part of the rate */
+  pendingReviewCount: number;
+}
+
+export const EMPTY_AI_METRICS: AiMetrics = {
+  accuracyRate: '',
+  totalAudited: 0,
+  confirmedCount: 0,
+  correctedCount: 0,
+  pendingReviewCount: 0,
+};
 
 export function getCategoryDisplayName(
   rawCatId: string,
@@ -82,39 +102,27 @@ export function calculateDashboardMetrics({
     totalCustomers: totalCustomersCount,
   };
 
-  // AI Accuracy
+  // AI accuracy: only chats a person has reviewed count. Unreviewed chats are not "correct",
+  // they are unknown, so they are reported separately (same rule as the "needs review" tab).
   const completedChats = filteredChats.filter((c: any) => c.status === 'completed');
   let confirmed = 0;
   let corrected = 0;
+  let pendingReview = 0;
 
   completedChats.forEach((c: any) => {
-    let isCorrect = true;
-    try {
-      if (c.resolution) {
-        const history = JSON.parse(c.resolution);
-        if (Array.isArray(history)) {
-          const hasOverride = history.some(
-            (log: any) =>
-              log.old_category !== log.new_category || log.old_priority !== log.new_priority
-          );
-          if (hasOverride) isCorrect = false;
-        }
-      }
-    } catch (e) {}
-
-    if (isCorrect) confirmed++;
-    else corrected++;
+    const state = getChatAuditState(c);
+    if (state === 'confirmed') confirmed++;
+    else if (state === 'corrected') corrected++;
+    else pendingReview++;
   });
 
-  const totalAudited = completedChats.length;
-  const accuracyRate =
-    totalAudited > 0 ? ((confirmed / totalAudited) * 100).toFixed(1) : '100.0';
-
-  const aiMetrics = {
-    accuracyRate,
+  const totalAudited = confirmed + corrected;
+  const aiMetrics: AiMetrics = {
+    accuracyRate: totalAudited > 0 ? ((confirmed / totalAudited) * 100).toFixed(1) : '',
     totalAudited,
     confirmedCount: confirmed,
     correctedCount: corrected,
+    pendingReviewCount: pendingReview,
   };
 
   // Category counts

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { customerDisplayName } from '@/lib/customerName';
 import { Star,
   Image as ImageIcon,
   Check,
@@ -179,9 +180,9 @@ export default function ChatTableRow({
           <div className="flex items-center gap-1.5 min-w-0">
             <span
               className="font-bold text-neutral-900 dark:text-neutral-100 truncate"
-              title={chat.customer_name || chat.customer_id}
+              title={chat.customer_id || chat.customer_name}
             >
-              {chat.customer_name || 'ลูกค้า #' + (chat.customer_id || chat.id?.substring(0, 8))}
+              {customerDisplayName(chat.customer_name, chat.customer_id, chat.id)}
             </span>
             {chat.tags && chat.tags.includes('#VIP') && (
               <span className="inline-flex items-center gap-0.5 text-xs font-mono px-1.5 py-0.2 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-bold shrink-0">

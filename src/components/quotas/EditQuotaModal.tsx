@@ -93,7 +93,7 @@ export default function EditQuotaModal({
     const quotaNum = isUnlimited ? -1 : Number(quota);
 
     if (!isUnlimited && (isNaN(quotaNum) || quotaNum < 1000)) {
-      setErrorMsg('กรุณาระบุโควต้าเป็นตัวเลขอย่างน้อย 1,000 ข้อความ หรือเลือกแพ็กเกจไม่จำกัด');
+      setErrorMsg('กรุณาระบุโควต้าเป็นตัวเลขอย่างน้อย 1,000 แชต หรือเลือกแพ็กเกจไม่จำกัด');
       return;
     }
 
@@ -213,7 +213,7 @@ export default function EditQuotaModal({
           <div className="space-y-1.5 pt-1">
             <div className="flex items-center justify-between">
               <label className="text-[12px] font-medium text-neutral-700 dark:text-neutral-300">
-                โควต้าข้อความสูงสุดต่อเดือน *
+                โควต้าแชตสูงสุดต่อเดือน *
               </label>
               {isUnlimited ? (
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/50 px-2 py-0.5 rounded-full border border-purple-200 dark:border-purple-800">
@@ -262,7 +262,7 @@ export default function EditQuotaModal({
                   placeholder="50000"
                 />
                 <p className="text-xs text-neutral-400 mt-1">
-                  ระบบจะเริ่มแจ้งเตือนอัตโนมัติเมื่อใช้ถึง 80% ({Math.round(Number(quota || 0) * 0.8).toLocaleString()} ข้อความ) และ 90% ({Math.round(Number(quota || 0) * 0.9).toLocaleString()} ข้อความ)
+                  ระบบจะเริ่มแจ้งเตือนอัตโนมัติเมื่อใช้ถึง 80% ({Math.round(Number(quota || 0) * 0.8).toLocaleString()} แชต) และ 90% ({Math.round(Number(quota || 0) * 0.9).toLocaleString()} แชต)
                 </p>
               </div>
             )}
