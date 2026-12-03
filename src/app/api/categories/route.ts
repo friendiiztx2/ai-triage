@@ -174,6 +174,11 @@ export async function PATCH(request: NextRequest) {
     if (description !== undefined) {
       updateData.description = description;
     }
+    // The bot matches chat sentences to a category by an embedding of its description (or name): after a change
+    // it must be computed again, so clear it and the bot rebuilds it on the next chat of that company
+    if ('name' in updateData || 'description' in updateData) {
+      updateData.embedding = null;
+    }
 
     let query = supabase.from('categories').update(updateData).eq('id', id);
 

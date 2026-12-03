@@ -128,7 +128,7 @@ export default function ChatConversationView({
         </div>
       ) : (
         /* Normal Chat Text Bubble */
-        <div className="bg-neutral-50 dark:bg-neutral-900/60 p-3.5 rounded-xl border border-neutral-200/80 dark:border-neutral-800 text-xs text-neutral-800 dark:text-neutral-200 leading-relaxed whitespace-pre-line select-text md:min-h-[90px] max-h-[200px] md:max-h-[340px] overflow-y-auto">
+        <div className="bg-neutral-50 dark:bg-neutral-900/60 p-3.5 rounded-xl border border-neutral-200/80 dark:border-neutral-800 text-xs text-neutral-800 dark:text-neutral-200 leading-relaxed whitespace-pre-line select-text md:min-h-[90px] max-h-[200px] overflow-y-auto md:max-h-none md:overflow-visible">
           {cleanedText || <span className="text-neutral-400 italic">ลูกค้าส่งรูปภาพแนบมาในบทสนทนา</span>}
         </div>
       )}
