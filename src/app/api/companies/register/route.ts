@@ -204,7 +204,7 @@ export async function POST(request: NextRequest) {
           role: adminRole,
           company_id: newCompanyId,
           password: hashedPassword,
-          permissions: ['dashboard', 'chats', 'kb', 'categories', 'users', 'settings'],
+          permissions: ['view_dashboard', 'view_chats', 'manage_categories', 'manage_users', 'export_csv'],
           created_at: new Date().toISOString(),
         };
 

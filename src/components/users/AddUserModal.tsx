@@ -140,7 +140,8 @@ export default function AddUserModal({
       title="เพิ่มบัญชีผู้ใช้งานใหม่"
       subtitle="กรอกประวัติข้อมูลผู้ใช้ พร้อมตั้งค่าสิทธิ์ Checklist ย่อยรายแผนก"
       icon={<UserPlus size={20} />}
-      maxWidth="md"
+      maxWidth="3xl"
+      draggable
     >
       <div className="p-5">
         {error && (
@@ -149,7 +150,7 @@ export default function AddUserModal({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="space-y-4 text-sm">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
               <label className="block font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider">
@@ -161,7 +162,7 @@ export default function AddUserModal({
                 placeholder="เช่น สมหมาย เจริญดี"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 focus:border-indigo-600 focus:outline-none font-semibold text-neutral-800 dark:text-neutral-100"
+                className="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl px-3.5 py-2.5 focus:border-indigo-600 focus:outline-none text-sm font-semibold text-neutral-800 dark:text-neutral-100"
               />
             </div>
 
@@ -176,7 +177,7 @@ export default function AddUserModal({
                   placeholder="เช่น sommai"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl pl-9 pr-3.5 py-2.5 focus:border-indigo-600 focus:outline-none font-semibold text-neutral-800 dark:text-neutral-100"
+                  className="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl pl-9 pr-3.5 py-2.5 focus:border-indigo-600 focus:outline-none text-sm font-semibold text-neutral-800 dark:text-neutral-100"
                 />
               </div>
             </div>
@@ -199,7 +200,7 @@ export default function AddUserModal({
                   }
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl pl-9 pr-3.5 py-2.5 focus:border-indigo-600 focus:outline-none font-semibold text-neutral-800 dark:text-neutral-100"
+                  className="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl pl-9 pr-3.5 py-2.5 focus:border-indigo-600 focus:outline-none text-sm font-semibold text-neutral-800 dark:text-neutral-100"
                 />
               </div>
             </div>
@@ -244,12 +245,13 @@ export default function AddUserModal({
             showDropdown={showDropdown}
             setShowDropdown={setShowDropdown}
             dropdownRef={dropdownRef}
+            inline
           />
 
           <button
             type="submit"
             disabled={saving}
-            className="w-full bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-40 py-2.5 rounded-lg font-medium text-xs shadow-xs transition cursor-pointer text-center block mt-2"
+            className="w-full bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-40 py-2.5 rounded-lg font-medium text-sm shadow-xs transition cursor-pointer text-center block mt-2"
           >
             {saving ? 'กำลังบันทึกข้อมูล...' : 'ยืนยันสร้างบัญชีใหม่'}
           </button>

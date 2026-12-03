@@ -5,6 +5,7 @@ import { Shield, X, Mail } from 'lucide-react';
 import SelectDropdown from '@/components/ui/SelectDropdown';
 import CompanyAccessChecklist from '@/components/users/CompanyAccessChecklist';
 import PermissionsMultiSelect from '@/components/users/PermissionsMultiSelect';
+import { normalizePermissions } from '@/lib/permissions';
 
 export interface UserInlineEditFormProps {
   user: any;
@@ -36,10 +37,25 @@ export default function UserInlineEditForm({
   );
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>(
     Array.isArray(user.permissions)
-      ? user.permissions
+      ? normalizePermissions(user.permissions)
       : ['view_dashboard', 'view_chats']
   );
   const [showDropdown, setShowDropdown] = useState(false);
+  // Drag the popup by its header
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const startDrag = (e: React.MouseEvent) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
+    e.preventDefault();
+    const startX = e.clientX - offset.x;
+    const startY = e.clientY - offset.y;
+    const move = (ev: MouseEvent) => setOffset({ x: ev.clientX - startX, y: ev.clientY - startY });
+    const up = () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  };
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -110,14 +126,21 @@ export default function UserInlineEditForm({
       );
 
   return (
-    <div className="max-w-xl mx-auto bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 shadow-xl">
-      <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800 pb-3">
+    <div
+      className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 shadow-xl"
+      style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+    >
+      <div
+        onMouseDown={startDrag}
+        title={language === 'th' ? 'ลากเพื่อย้ายหน้าต่าง' : 'Drag to move'}
+        className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800 pb-3 cursor-move select-none"
+      >
         <div className="flex items-center gap-2">
           <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400">
             <Shield size={16} />
           </div>
           <div>
-            <h4 className="font-extrabold text-neutral-800 dark:text-neutral-200 text-xs">
+            <h4 className="font-extrabold text-neutral-800 dark:text-neutral-200 text-sm">
               {language === 'th' ? 'แก้ไขข้อมูลผู้ใช้ & สิทธิ์การเข้าถึง' : 'Edit User & Permissions'}
             </h4>
             <span className="text-xs text-neutral-400 dark:text-neutral-500 font-mono">
@@ -139,7 +162,7 @@ export default function UserInlineEditForm({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4 text-xs mt-3">
+      <form onSubmit={handleSubmit} className="space-y-4 text-sm mt-3">
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
             <label className="block font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider text-xs">
@@ -150,7 +173,7 @@ export default function UserInlineEditForm({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl px-3 py-2 text-xs font-semibold text-neutral-800 dark:text-neutral-100 focus:outline-none focus:border-indigo-600"
+              className="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl px-3 py-2 text-sm font-semibold text-neutral-800 dark:text-neutral-100 focus:outline-none focus:border-indigo-600"
             />
           </div>
 
@@ -164,7 +187,7 @@ export default function UserInlineEditForm({
                 type="text"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl pl-9 pr-3 py-2 text-xs font-semibold text-neutral-800 dark:text-neutral-100 focus:outline-none focus:border-indigo-600"
+                className="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl pl-9 pr-3 py-2 text-sm font-semibold text-neutral-800 dark:text-neutral-100 focus:outline-none focus:border-indigo-600"
               />
             </div>
           </div>
@@ -202,7 +225,7 @@ export default function UserInlineEditForm({
               placeholder={language === 'th' ? 'รหัสผ่านใหม่' : 'New password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl px-3 py-2 text-xs font-semibold text-neutral-800 dark:text-neutral-100 focus:outline-none focus:border-indigo-600"
+              className="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl px-3 py-2 text-sm font-semibold text-neutral-800 dark:text-neutral-100 focus:outline-none focus:border-indigo-600"
             />
           </div>
         </div>
@@ -223,6 +246,7 @@ export default function UserInlineEditForm({
           showDropdown={showDropdown}
           setShowDropdown={setShowDropdown}
           dropdownRef={dropdownRef}
+          inline
         />
 
         {/* Form Actions */}

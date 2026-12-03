@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Edit2, Trash2, Eye, EyeOff, Building } from 'lucide-react';
-import { getPermissionLabel } from '@/lib/permissions';
+import { getPermissionLabel, normalizePermissions } from '@/lib/permissions';
 import UserInlineEditForm from './UserInlineEditForm';
 
 export interface UserTableRowProps {
@@ -30,6 +31,15 @@ export default function UserTableRow({
   onSavePatch,
   onCancelPatch,
 }: UserTableRowProps) {
+  const userPerms = normalizePermissions(user.permissions);
+
+  // Esc closes the edit popup
+  useEffect(() => {
+    if (!isPatchActive) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancelPatch(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isPatchActive, onCancelPatch]);
   // Resolve company label
   const getCompanyLabel = () => {
     if (user.role === 'system_admin') {
@@ -128,9 +138,9 @@ export default function UserTableRow({
         {/* Permissions */}
         <td className="px-4 py-3">
           <div className="flex flex-wrap items-center gap-1 max-w-[200px]">
-            {Array.isArray(user.permissions) && user.permissions.length > 0 ? (
+            {userPerms.length > 0 ? (
               <>
-                {user.permissions.slice(0, 2).map((perm: string) => (
+                {userPerms.slice(0, 2).map((perm: string) => (
                   <span
                     key={perm}
                     className="text-xs font-mono px-1.5 py-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 border border-neutral-200/60 dark:border-neutral-700/60"
@@ -138,9 +148,9 @@ export default function UserTableRow({
                     {getPermissionLabel(perm, true)}
                   </span>
                 ))}
-                {user.permissions.length > 2 && (
+                {userPerms.length > 2 && (
                   <span className="text-xs font-mono px-1.5 py-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-500">
-                    +{user.permissions.length - 2}
+                    +{userPerms.length - 2}
                   </span>
                 )}
               </>
@@ -220,10 +230,15 @@ export default function UserTableRow({
         </td>
       </tr>
 
-      {/* Inline Collapsible Edit Form */}
-      {isPatchActive && (
-        <tr className="bg-neutral-50/60 dark:bg-neutral-900/60 border-b border-neutral-200 dark:border-neutral-800">
-          <td colSpan={6} className="px-4 py-4">
+      {/* Edit form as a popup over the page, so the rows below stay in place */}
+      {isPatchActive && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 z-50 flex justify-center overflow-y-auto p-4 bg-transparent"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) onCancelPatch();
+          }}
+        >
+          <div className="w-full max-w-3xl my-auto">
             <UserInlineEditForm
               user={user}
               userProfile={userProfile}
@@ -232,8 +247,9 @@ export default function UserTableRow({
               onSave={onSavePatch}
               onCancel={onCancelPatch}
             />
-          </td>
-        </tr>
+          </div>
+        </div>,
+        document.body
       )}
     </React.Fragment>
   );

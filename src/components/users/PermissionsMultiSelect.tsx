@@ -11,6 +11,8 @@ interface PermissionsMultiSelectProps {
   showDropdown: boolean;
   setShowDropdown: (val: boolean) => void;
   dropdownRef: React.RefObject<HTMLDivElement | null>;
+  /** Show the list open as a two-column checklist instead of a dropdown */
+  inline?: boolean;
 }
 
 export default function PermissionsMultiSelect({
@@ -20,12 +22,14 @@ export default function PermissionsMultiSelect({
   showDropdown,
   setShowDropdown,
   dropdownRef,
+  inline = false,
 }: PermissionsMultiSelectProps) {
   return (
     <div className="space-y-1 relative" ref={dropdownRef}>
       <label className="block font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider">
         กำหนดสิทธิ์เข้าใช้งานฟังก์ชันต่างๆ
       </label>
+      {!inline && (
       <button
         type="button"
         onClick={() => setShowDropdown(!showDropdown)}
@@ -38,9 +42,12 @@ export default function PermissionsMultiSelect({
         </span>
         <ChevronDown size={14} className="text-neutral-400 shrink-0 ml-1" />
       </button>
+      )}
 
-      {showDropdown && (
-        <div className="w-full mt-2 bg-white dark:bg-neutral-900 border-2 border-indigo-500/20 dark:border-indigo-500/40 rounded-xl p-2.5 space-y-2 max-h-56 overflow-y-auto shadow-xl">
+      {(inline || showDropdown) && (
+        <div className={inline
+          ? 'w-full grid grid-cols-1 sm:grid-cols-2 gap-2 border border-neutral-200 dark:border-neutral-700 rounded-xl p-2.5 bg-neutral-50 dark:bg-neutral-800'
+          : 'w-full mt-2 bg-white dark:bg-neutral-900 border-2 border-indigo-500/20 dark:border-indigo-500/40 rounded-xl p-2.5 space-y-2 max-h-56 overflow-y-auto shadow-xl'}>
           {PERMISSIONS_LIST.map((p) => {
             const isDisabled = p.requireSystemAdmin && role !== 'system_admin';
             const isChecked = selectedPermissions.includes(p.id);

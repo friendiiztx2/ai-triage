@@ -76,7 +76,7 @@ export default function CategoryModal({
     : 'สร้างหัวข้อใหม่เพื่อให้ระบบ AI และพนักงานนำไปคัดกรอง';
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={title} subtitle={subtitle} maxWidth="md">
+    <Modal isOpen={isOpen} onClose={onClose} title={title} subtitle={subtitle} maxWidth="2xl" draggable>
       <form onSubmit={handleSubmit} className="p-5 space-y-4">
         {error && (
           <div className="bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-mono p-2.5 rounded-lg border border-rose-500/20">
@@ -96,7 +96,7 @@ export default function CategoryModal({
               placeholder="เช่น billing, technical_support"
               value={id}
               onChange={(e) => setId(e.target.value)}
-              className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg px-3 py-2 text-xs font-mono text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-600 transition-colors"
+              className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg px-3 py-2 text-sm font-mono text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-600 transition-colors"
             />
             <p className="text-xs font-mono text-neutral-400 mt-1">
               * ภาษาอังกฤษตัวพิมพ์เล็ก ไม่มีเว้นวรรค
@@ -115,7 +115,7 @@ export default function CategoryModal({
             placeholder="เช่น ปัญหาการเงินและการชำระเงิน"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg px-3 py-2 text-xs text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-600 transition-colors"
+            className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg px-3 py-2 text-sm text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-600 transition-colors"
           />
         </div>
 
@@ -129,7 +129,7 @@ export default function CategoryModal({
             placeholder="e.g. Deposit & Withdrawal"
             value={nameEn}
             onChange={(e) => setNameEn(e.target.value)}
-            className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg px-3 py-2 text-xs text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-600 transition-colors"
+            className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg px-3 py-2 text-sm text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-600 transition-colors"
           />
         </div>
 
@@ -142,8 +142,8 @@ export default function CategoryModal({
             placeholder="อธิบายสิ่งที่ลูกค้าแจ้ง เช่น การโอนเงินไม่เข้า ขอเงินคืน หรือแจ้งสลิปผิดพลาด"
             value={desc}
             onChange={(e) => setDesc(e.target.value)}
-            rows={3}
-            className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg px-3 py-2 text-xs text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-600 transition-colors resize-none leading-relaxed"
+            rows={10}
+            className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg px-3 py-2 text-sm text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-600 transition-colors resize-y min-h-[160px] leading-relaxed"
           />
         </div>
 

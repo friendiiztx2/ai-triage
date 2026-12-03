@@ -27,7 +27,7 @@ export default function CompanyAccessChecklist({
           เข้าถึงข้อมูลได้ทุกบริษัท
         </div>
       ) : (
-        <div className="space-y-2 border border-neutral-200 dark:border-neutral-700 rounded-xl p-3 bg-neutral-50 dark:bg-neutral-800 max-h-28 overflow-y-auto">
+        <div className="space-y-2 border border-neutral-200 dark:border-neutral-700 rounded-xl p-3 bg-neutral-50 dark:bg-neutral-800 max-h-52 overflow-y-auto">
           {companies.map((c) => (
             <label
               key={c.id}

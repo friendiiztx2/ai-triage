@@ -48,6 +48,24 @@ export const PERMISSIONS_LIST: PermissionItem[] = [
   },
 ];
 
+// Older accounts (e.g. the first admin made at company registration) stored short ids
+const LEGACY_PERMISSION_IDS: Record<string, string> = {
+  dashboard: 'view_dashboard',
+  chats: 'view_chats',
+  categories: 'manage_categories',
+  users: 'manage_users',
+  companies: 'manage_companies',
+  reports: 'export_csv',
+};
+
+/** Permission ids of a user mapped to the current ids; unknown ids (e.g. 'kb', 'settings') are dropped */
+export function normalizePermissions(perms: unknown): string[] {
+  if (!Array.isArray(perms)) return [];
+  const known = new Set(PERMISSIONS_LIST.map((p) => p.id));
+  const ids = perms.map((p) => LEGACY_PERMISSION_IDS[String(p)] || String(p)).filter((p) => known.has(p));
+  return Array.from(new Set(ids));
+}
+
 export function getPermissionLabel(perm: string, short = false): string {
   if (short) {
     switch (perm) {
