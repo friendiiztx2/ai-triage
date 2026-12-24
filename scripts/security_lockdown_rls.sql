@@ -16,6 +16,7 @@
 --   2. Check every OTHER system that uses this database (AI triage service, Telegram bot,
 --      n8n, scripts...). Any of them using the anon key will stop working for the tables
 --      you lock. Switch them to the service_role key first.
+--      Bot repo: "npm run check-key" must pass for the bot's .env and for the BO env file.
 --      Tip: Supabase Dashboard → Logs → API, filter role = anon, to see who still uses anon.
 --   3. Run ONE phase at a time, then test the BO and the bot before the next phase.
 --      Each phase has a ROLLBACK block (commented out) to restore access if something breaks.
@@ -23,11 +24,29 @@
 
 
 -- -----------------------------------------------------------------------------
--- PHASE A — users (most sensitive: password hashes, roles). BO-only table.
+-- STEP 0 — save the current state first (read-only). Keep both results for a rollback.
+-- -----------------------------------------------------------------------------
+-- select tablename, rowsecurity from pg_tables where schemaname = 'public' order by tablename;
+-- select tablename, policyname, roles, cmd, qual, with_check from pg_policies where schemaname = 'public' order by tablename;
+
+
+-- -----------------------------------------------------------------------------
+-- PHASE A — users (most sensitive: password hashes, roles). Used by the BO and by the bot (login, /api/users).
 -- -----------------------------------------------------------------------------
 drop policy if exists "Allow all for anon and auth" on public.users;
 
+-- Dropping policies changes nothing on a table whose RLS is off (supabase_setup.sql turns it off), so turn it on:
+do $$ declare t text; begin
+  foreach t in array array['users'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('alter table public.%I enable row level security', t);
+    end if;
+  end loop;
+end $$;
+
 -- ROLLBACK A:
+-- If RLS was off before (see STEP 0), also run:
+-- alter table public.users disable row level security;
 -- create policy "Allow all for anon and auth" on public.users
 --   for all to anon, authenticated using (true) with check (true);
 
@@ -45,7 +64,21 @@ drop policy if exists "Allow all for anon and auth" on public.activity_logs;
 drop policy if exists "Allow all for anon and auth" on public.system_ip_whitelist;
 drop policy if exists "Allow all for anon and auth" on public.categories;
 
+-- Dropping policies changes nothing on a table whose RLS is off (supabase_setup.sql turns it off), so turn it on:
+do $$ declare t text; begin
+  foreach t in array array['companies', 'activity_logs', 'system_ip_whitelist', 'categories'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('alter table public.%I enable row level security', t);
+    end if;
+  end loop;
+end $$;
+
 -- ROLLBACK B:
+-- If RLS was off before (see STEP 0), also run:
+-- alter table public.companies disable row level security;
+-- alter table public.activity_logs disable row level security;
+-- alter table public.system_ip_whitelist disable row level security;
+-- alter table public.categories disable row level security;
 -- create policy "Allow all for anon and auth" on public.companies           for all to anon, authenticated using (true) with check (true);
 -- create policy "Allow all for anon and auth" on public.activity_logs       for all to anon, authenticated using (true) with check (true);
 -- create policy "Allow all for anon and auth" on public.system_ip_whitelist for all to anon, authenticated using (true) with check (true);
@@ -62,7 +95,20 @@ drop policy if exists "Allow all for anon and auth" on public.chats;
 drop policy if exists "Allow all for anon and auth" on public.chat_issues;
 drop policy if exists "Allow all for anon and auth" on public.customers;
 
+-- Dropping policies changes nothing on a table whose RLS is off (supabase_setup.sql turns it off), so turn it on:
+do $$ declare t text; begin
+  foreach t in array array['chats', 'chat_issues', 'customers'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('alter table public.%I enable row level security', t);
+    end if;
+  end loop;
+end $$;
+
 -- ROLLBACK C:
+-- If RLS was off before (see STEP 0), also run:
+-- alter table public.chats disable row level security;
+-- alter table public.chat_issues disable row level security;
+-- alter table public.customers disable row level security;
 -- create policy "Allow all for anon and auth" on public.chats       for all to anon, authenticated using (true) with check (true);
 -- create policy "Allow all for anon and auth" on public.chat_issues for all to anon, authenticated using (true) with check (true);
 -- create policy "Allow all for anon and auth" on public.customers   for all to anon, authenticated using (true) with check (true);
@@ -85,7 +131,39 @@ drop policy if exists "Allow public select and insert on telegram_chat_logs" on 
 drop policy if exists "Full access to telegram_group_members"             on public.telegram_group_members;
 drop policy if exists "Full access to telegram_groups"                    on public.telegram_groups;
 
--- ROLLBACK D: recreate the specific policy that broke, e.g.
+-- Insert-only policies the bot needed while it used the anon key
+do $$ begin
+  if to_regclass('public.agent_audit_logs') is not null then
+    drop policy if exists "Bot inserts agent audit logs" on public.agent_audit_logs;
+  end if;
+  if to_regclass('public.classification_audit_logs') is not null then
+    drop policy if exists "Bot inserts classification audit logs" on public.classification_audit_logs;
+  end if;
+end $$;
+
+-- Dropping policies changes nothing on a table whose RLS is off (supabase_setup.sql turns it off), so turn it on:
+do $$ declare t text; begin
+  foreach t in array array['prompt_configs', 'knowledge_base', 'training_examples', 'benchmark_results', 'audit_results', 'audit_tasks', 'telegram_chat_logs', 'telegram_group_members', 'telegram_groups', 'agent_audit_logs', 'classification_audit_logs'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('alter table public.%I enable row level security', t);
+    end if;
+  end loop;
+end $$;
+
+-- ROLLBACK D:
+-- If RLS was off before (see STEP 0), also run:
+-- alter table public.prompt_configs disable row level security;
+-- alter table public.knowledge_base disable row level security;
+-- alter table public.training_examples disable row level security;
+-- alter table public.benchmark_results disable row level security;
+-- alter table public.audit_results disable row level security;
+-- alter table public.audit_tasks disable row level security;
+-- alter table public.telegram_chat_logs disable row level security;
+-- alter table public.telegram_group_members disable row level security;
+-- alter table public.telegram_groups disable row level security;
+-- alter table public.agent_audit_logs disable row level security;
+-- alter table public.classification_audit_logs disable row level security;
+-- and recreate the specific policy that broke, e.g.
 -- create policy "Allow all for anon and auth" on public.telegram_chat_logs for all to anon, authenticated using (true) with check (true);
 
 
@@ -94,3 +172,13 @@ drop policy if exists "Full access to telegram_groups"                    on pub
 -- -----------------------------------------------------------------------------
 -- select tablename, policyname, roles, cmd, qual
 -- from pg_policies where schemaname = 'public' order by tablename;
+
+-- Every table must show rowsecurity = true:
+-- select tablename, rowsecurity from pg_tables where schemaname = 'public' and not rowsecurity;
+
+-- Functions that run with their owner's rights ignore RLS. Any row here that anon can execute is still an open door:
+-- select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+-- where n.nspname = 'public' and p.prosecdef and has_function_privilege('anon', p.oid, 'execute');
+
+-- Views also ignore RLS unless security_invoker is set:
+-- select viewname from pg_views where schemaname = 'public';

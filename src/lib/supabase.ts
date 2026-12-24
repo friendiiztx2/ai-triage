@@ -15,12 +15,6 @@ if (typeof window !== 'undefined') {
 
 const ACTIVE_SUPABASE_URL = 'https://dmorfsududiqtnzrhdvb.supabase.co';
 
-// TODO(security): remove this hard-coded anon key once Vercel is confirmed to have
-// SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY for the active project, and the anon key
-// has been rotated. It is kept only as a temporary fallback so production keeps working.
-const FALLBACK_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRtb3Jmc3VkdWRpcXRuenJoZHZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMxNTg3MTMsImV4cCI6MjEwODczNDcxM30.2P08kFFQoyqeYQlVkMhbV_7mExBFpINTRFqjhLQNhKA';
-
 let supabaseUrl = process.env.SUPABASE_URL || ACTIVE_SUPABASE_URL;
 if (supabaseUrl && !supabaseUrl.startsWith('http://') && !supabaseUrl.startsWith('https://')) {
   supabaseUrl = `https://${supabaseUrl}.supabase.co`;
@@ -32,16 +26,19 @@ if (isLegacyRestrictedProject) {
   supabaseUrl = ACTIVE_SUPABASE_URL;
 }
 
-const rawKey =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  process.env.SUPABASE_ANON_KEY ||
-  process.env.SUPABASE_KEY ||
-  '';
+const LEGACY_PROJECT_KEY_MARKER = 'bHVoc2Z4ZGNudGhieGxyeG1mdmg';
+const envKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || '';
+const hasUsableKey = Boolean(envKey) && !envKey.includes(LEGACY_PROJECT_KEY_MARKER);
 
-const supabaseKey =
-  !rawKey || isLegacyRestrictedProject || rawKey.includes('bHVoc2Z4ZGNudGhieGxyeG1mdmg')
-    ? FALLBACK_ANON_KEY
-    : rawKey;
+if (!hasUsableKey) {
+  console.error(
+    '[Security] No Supabase key for the active project. Set SUPABASE_SERVICE_ROLE_KEY in the environment; every database request will fail until then.'
+  );
+}
+
+// The key comes from the environment only and must never be written in this file. Without one the placeholder makes
+// requests fail with 401, while `next build` still works on a machine that has no key.
+const supabaseKey = hasUsableKey ? envKey : 'missing-supabase-key';
 
 /**
  * Which kind of key the server is using: 'service_role' | 'anon' | 'secret' | 'publishable' | 'unknown'.
