@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase, supabaseAdmin } from '@/lib/supabase';
 import { verifyApiAuth, isGlobalAdmin, getCompanyContext, getAllowedCompanyIds } from '@/lib/auth';
 import { QUOTA_ACTION_TYPES } from '@/lib/companyQuotaStore';
+import { COMPANY_ADMIN_ACTION_TYPES } from '@/lib/companyAdmin';
 
 interface CacheEntry {
   timestamp: number;
@@ -107,8 +108,9 @@ export async function POST(request: NextRequest) {
 
     // SECURITY: quota is derived from these log types, so only the trusted server
     // routes may write them. Block users from forging a quota change via this endpoint.
+    // The same goes for the records of a secret change or a suspension.
     const normalizedAction = String(action).trim().toUpperCase();
-    if ((QUOTA_ACTION_TYPES as readonly string[]).includes(normalizedAction)) {
+    if (([...QUOTA_ACTION_TYPES, ...COMPANY_ADMIN_ACTION_TYPES] as string[]).includes(normalizedAction)) {
       return NextResponse.json({ error: 'Forbidden: action type is reserved' }, { status: 403 });
     }
 

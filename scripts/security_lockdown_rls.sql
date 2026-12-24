@@ -182,3 +182,15 @@ end $$;
 
 -- Views also ignore RLS unless security_invoker is set:
 -- select viewname from pg_views where schemaname = 'public';
+
+
+-- -----------------------------------------------------------------------------
+-- PHASE E — vw_triage_export. A view ignores RLS unless security_invoker is on, so anon could still read every chat
+-- with customer names, emails and phones through it (found 2026-12-24 after phases A-D).
+-- -----------------------------------------------------------------------------
+alter view public.vw_triage_export set (security_invoker = on);
+revoke all on public.vw_triage_export from anon, authenticated;
+
+-- ROLLBACK E:
+-- alter view public.vw_triage_export set (security_invoker = off);
+-- grant select on public.vw_triage_export to anon, authenticated;

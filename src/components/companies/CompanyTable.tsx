@@ -13,7 +13,11 @@ import {
   PackageCheck,
   Infinity as InfinityIcon,
   Calendar,
+  PauseCircle,
+  PlayCircle,
+  RefreshCw,
 } from 'lucide-react';
+import type { CompanyAction } from '@/components/companies/CompanyActionModal';
 
 export interface Company {
   id: string;
@@ -26,6 +30,8 @@ export interface Company {
   package_name?: string;
   package_badge?: string;
   is_unlimited?: boolean;
+  /** 'active' | 'suspended' | 'cancelled'; the bot refuses new chats unless active */
+  package_status?: string | null;
 }
 
 interface CompanyTableProps {
@@ -36,6 +42,8 @@ interface CompanyTableProps {
   toggleSecret?: (id: string) => void;
   copyToClipboard?: (text: string) => void;
   onAddNew?: () => void;
+  /** Shows the manage column when set */
+  onAction?: (company: Company, action: CompanyAction) => void;
   language?: 'th' | 'en';
 }
 
@@ -46,6 +54,7 @@ export default function CompanyTable({
   toggleSecret: externalToggleSecret,
   copyToClipboard: externalCopy,
   onAddNew,
+  onAction,
   language = 'th',
 }: CompanyTableProps) {
   const [internalShowSecrets, setInternalShowSecrets] = useState<Record<string, boolean>>({});
@@ -141,6 +150,9 @@ export default function CompanyTable({
               <th className="py-3.5 px-5 whitespace-nowrap">
                 {language === 'th' ? 'รหัสลับ' : 'Client Secret'}
               </th>
+              {onAction && (
+                <th className="py-3.5 px-4 whitespace-nowrap md:sticky md:right-0 md:border-l border-neutral-200/80 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800">{language === 'th' ? 'จัดการ' : 'Manage'}</th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-200/60 dark:divide-neutral-800/60 text-xs">
@@ -148,6 +160,7 @@ export default function CompanyTable({
               const quotaNum = c.monthly_quota ?? 50000;
               const isUnlimited = c.is_unlimited || quotaNum === -1 || quotaNum >= 999999999;
               const pkgName = c.package_name || 'Pro';
+              const isStopped = c.package_status === 'suspended' || c.package_status === 'cancelled';
 
               return (
                 <tr
@@ -160,9 +173,18 @@ export default function CompanyTable({
                         {(c.name || 'CO').slice(0, 2)}
                       </div>
                       <div className="min-w-0">
-                        <span className="block whitespace-nowrap">{c.name}</span>
+                        <span className="flex items-center gap-2 whitespace-nowrap">
+                          {c.name}
+                          {isStopped && (
+                            <span className="px-2 py-0.5 rounded-full text-xs font-bold border bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/60">
+                              {c.package_status === 'cancelled'
+                                ? language === 'th' ? 'ยกเลิกสัญญา' : 'Cancelled'
+                                : language === 'th' ? 'ระงับอยู่' : 'Suspended'}
+                            </span>
+                          )}
+                        </span>
                         {/* Full UUID wraps over 5 lines on phones; keep it on one line and show it all on hover */}
-                        <span className="block text-xs font-mono text-neutral-400 font-normal truncate max-w-[150px] md:max-w-none" title={c.id}>
+                        <span className="block text-xs font-mono text-neutral-400 font-normal truncate max-w-[150px] 2xl:max-w-none" title={c.id}>
                           ID: {c.id}
                         </span>
                       </div>
@@ -288,7 +310,35 @@ export default function CompanyTable({
                     )}
                   </td>
 
-                  
+                  {/* Pinned on wide screens: the table scrolls sideways and the buttons must stay visible */}
+                  {onAction && (
+                    <td className="py-3.5 px-4 md:sticky md:right-0 md:border-l border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900">
+                      <div className="flex flex-col items-start gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onAction(c, 'rotate')}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-neutral-200 dark:border-neutral-700 font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 whitespace-nowrap transition-colors cursor-pointer"
+                        >
+                          <RefreshCw size={12} />
+                          {language === 'th' ? 'เปลี่ยน Secret' : 'Change secret'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onAction(c, isStopped ? 'activate' : 'suspend')}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                            isStopped
+                              ? 'border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                              : 'border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                          }`}
+                        >
+                          {isStopped ? <PlayCircle size={12} /> : <PauseCircle size={12} />}
+                          {isStopped
+                            ? language === 'th' ? 'เปิดใช้งาน' : 'Reactivate'
+                            : language === 'th' ? 'ระงับบริษัท' : 'Suspend'}
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               );
             })}

@@ -159,7 +159,7 @@ export default function AuditLogTable({
   };
 
   // Thai names for the audit actions; unknown actions keep their raw code
-  const ACTION_TH: Record<string, string> = { CREATE: 'สร้าง', UPDATE: 'แก้ไข', DELETE: 'ลบ', LOGIN: 'เข้าสู่ระบบ', LOGOUT: 'ออกจากระบบ', EXPORT: 'ส่งออก' };
+  const ACTION_TH: Record<string, string> = { CREATE: 'สร้าง', UPDATE: 'แก้ไข', DELETE: 'ลบ', LOGIN: 'เข้าสู่ระบบ', LOGOUT: 'ออกจากระบบ', EXPORT: 'ส่งออก', ROTATE_COMPANY_SECRET: 'เปลี่ยน Secret', SUSPEND_COMPANY: 'ระงับบริษัท', ACTIVATE_COMPANY: 'เปิดบริษัท' };
   const actionLabel = (action: string) => (language === 'th' && ACTION_TH[action?.toUpperCase()]) || action;
 
   const getActionBadge = (action: string) => {

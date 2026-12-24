@@ -37,8 +37,8 @@ export async function GET(request: NextRequest) {
       .from('companies')
       .select(
         canSeeSecrets
-          ? 'id, name, domain, client_id, client_secret, created_at'
-          : 'id, name, domain, client_id, created_at'
+          ? 'id, name, domain, client_id, client_secret, package_status, created_at'
+          : 'id, name, domain, client_id, package_status, created_at'
       )
       .order('created_at', { ascending: false });
 

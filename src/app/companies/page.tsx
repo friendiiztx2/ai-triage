@@ -5,7 +5,8 @@ import { Plus, Search, RefreshCw, ShieldAlert } from 'lucide-react';
 import ApiDocDownloadMenu from '@/components/companies/ApiDocDownloadMenu';
 import { useLanguage } from '@/components/LanguageContext';
 import AddCompanyModal from '@/components/companies/AddCompanyModal';
-import CompanyTable from '@/components/companies/CompanyTable';
+import CompanyTable, { type Company } from '@/components/companies/CompanyTable';
+import CompanyActionModal, { type CompanyAction } from '@/components/companies/CompanyActionModal';
 
 export default function CompaniesPage() {
   const { language } = useLanguage();
@@ -14,6 +15,7 @@ export default function CompaniesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [userProfile, setUserProfile] = useState<any>(null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [pending, setPending] = useState<{ company: Company; action: CompanyAction } | null>(null);
 
   useEffect(() => {
     const savedSession = localStorage.getItem('user_session');
@@ -135,9 +137,21 @@ export default function CompaniesPage() {
           companies={filteredCompanies}
           loading={loading}
           onRefresh={fetchCompanies}
+          onAction={(company, action) => setPending({ company, action })}
           language={language}
         />
       </div>
+
+      {/* Change secret / suspend / reactivate */}
+      {pending && (
+        <CompanyActionModal
+          company={pending.company}
+          action={pending.action}
+          onClose={() => setPending(null)}
+          onDone={fetchCompanies}
+          language={language}
+        />
+      )}
 
       {/* Add Company Modal Component */}
       <AddCompanyModal
