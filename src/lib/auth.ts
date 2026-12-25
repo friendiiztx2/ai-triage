@@ -130,8 +130,8 @@ export function getCompanyContext(request: NextRequest, session: AuthTokenPayloa
 }
 
 /** Role hierarchy. Higher number = more power. Unknown roles rank 0. */
-export const VALID_ROLES = ['system_admin', 'super_admin', 'admin', 'staff'] as const;
-const ROLE_RANK: Record<string, number> = { staff: 1, admin: 2, super_admin: 3, system_admin: 4 };
+export const VALID_ROLES = ['system_admin', 'super_admin', 'admin', 'staff', 'agent'] as const;
+const ROLE_RANK: Record<string, number> = { agent: 1, staff: 1, admin: 2, super_admin: 3, system_admin: 4 };
 
 export function roleRank(role: string | null | undefined): number {
   return (role && ROLE_RANK[role]) || 0;
