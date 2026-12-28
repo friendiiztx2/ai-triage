@@ -268,6 +268,17 @@ export default function EditQuotaModal({
             )}
           </div>
 
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            บอตจะใช้โควต้าใหม่ทันที และสิทธิ์ใช้บอตใน Telegram จะเปลี่ยนเป็น{' '}
+            <strong>
+              {isUnlimited
+                ? 'ไม่จำกัดกลุ่ม'
+                : ({ 20000: 'ไม่รวม (บอตหยุดตอบคำถามในกลุ่ม)', 50000: '1 กลุ่ม', 120000: '3 กลุ่ม' } as Record<number, string>)[
+                    Number(quota)
+                  ] ?? 'ไม่จำกัดกลุ่ม'}
+            </strong>
+          </p>
+
           {/* Action Buttons */}
           <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-neutral-100 dark:border-neutral-800">
             <button

@@ -2,10 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase, supabaseAdmin } from '@/lib/supabase';
 import { verifyApiAuth } from '@/lib/auth';
 import { hashPassword } from '@/lib/password';
-import {
-  setCompanyQuotaInMemory,
-  getPackageInfoFromQuota,
-} from '@/lib/companyQuotaStore';
+import { getPackageInfoFromQuota, packageFieldsFromQuota } from '@/lib/companyQuotaStore';
 import crypto from 'crypto';
 
 export async function POST(request: NextRequest) {
@@ -104,20 +101,11 @@ export async function POST(request: NextRequest) {
       throw companyErr;
     }
 
-    // Cache the quota for this server instance (the source of truth is the activity_logs entry below)
-    setCompanyQuotaInMemory(newCompanyId, resolvedQuota);
-    // The bot enforces the quota and Telegram group limit from package_tier / custom_quota /
-    // telegram_group_limit, so save the chosen package there too (without it every new company is Starter).
-    const tierGroupLimits: Record<string, number | null> = { starter: 0, pro: 1, enterprise: 3, custom: null };
-    const isStandardTier = ['starter', 'pro', 'enterprise'].includes(pkgInfo.id) && resolvedQuota === pkgInfo.quota;
+    // The bot and this Back Office both read the quota from these columns
+    // (without them every new company is Starter).
     const { error: packageErr } = await db
       .from('companies')
-      .update({
-        package_tier: isStandardTier ? pkgInfo.id : 'custom',
-        custom_quota: isStandardTier || pkgInfo.isUnlimited ? null : resolvedQuota,
-        telegram_group_limit: isStandardTier ? tierGroupLimits[pkgInfo.id] : null,
-        package_status: 'active',
-      })
+      .update({ ...packageFieldsFromQuota(resolvedQuota), package_status: 'active' })
       .eq('id', newCompanyId);
     if (packageErr) {
       warnings.push('บันทึกแพ็กเกจให้บอตไม่สำเร็จ บอตจะนับเป็น Starter จนกว่าจะแก้');
@@ -272,7 +260,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 5. Persist onboarding & quota in activity_logs so quota persists across serverless restarts
+    // 5. Record the onboarding in activity_logs
     try {
       await db.from('activity_logs').insert([
         {

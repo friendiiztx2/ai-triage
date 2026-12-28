@@ -5,12 +5,7 @@ import { verifyApiAuth, getCompanyContext, isGlobalAdmin, getScopedCompanyIds } 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-import {
-  DEFAULT_COMPANY_QUOTA,
-  hydrateCompanyQuotas,
-  resolveCompanyQuota,
-  setCompanyQuotaInMemory,
-} from '@/lib/companyQuotaStore';
+import { PACKAGE_COLUMNS, packageFieldsFromQuota, resolveCompanyQuota } from '@/lib/companyQuotaStore';
 
 const PAGE_SIZE = 1000;
 const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000; // Thailand is UTC+7 all year (no daylight saving)
@@ -57,15 +52,13 @@ export async function GET(request: NextRequest) {
       : (getCompanyContext(request, session) as string);
     const scopedCompanyIds = isSysAdmin ? null : getScopedCompanyIds(session);
 
-    // 1. Fetch companies & hydrate quotas in parallel
-    let companiesQuery = db.from('companies').select('id, name, domain, created_at').order('name', { ascending: true });
+    // 1. Fetch companies with the package columns the bot enforces
+    let companiesQuery = db.from('companies').select(`id, name, domain, ${PACKAGE_COLUMNS}, created_at`).order('name', { ascending: true });
     if (scopedCompanyIds) {
       companiesQuery = companiesQuery.in('id', scopedCompanyIds);
     }
-    const [{ data: companiesData }, quotaMap] = await Promise.all([
-      companiesQuery,
-      hydrateCompanyQuotas(),
-    ]);
+    const { data: companiesData, error: companiesErr } = await companiesQuery;
+    if (companiesErr) throw companiesErr;
     const companies = companiesData || [];
 
     // Target company: always one company, so the usage and the quota shown belong to the same company.
@@ -75,12 +68,13 @@ export async function GET(request: NextRequest) {
       name: 'บริษัทผู้ใช้งาน',
     };
 
-    // Chat count for one company in [from, to)
+    // Chat count for one company in [from, to). Like the bot, chats refused for a full quota don't count.
     const countChats = async (companyId: string, from: Date, to: Date): Promise<number> => {
       const { count, error } = await db
         .from('chats')
         .select('id', { count: 'exact', head: true })
         .eq('company_id', companyId)
+        .neq('status', 'quota_exceeded')
         .gte('created_at', from.toISOString())
         .lt('created_at', to.toISOString());
       if (error) throw error;
@@ -117,6 +111,7 @@ export async function GET(request: NextRequest) {
           .from('chats')
           .select('created_at')
           .eq('company_id', targetCompany.id)
+          .neq('status', 'quota_exceeded')
           .gte('created_at', startOfMonth.toISOString())
           .lt('created_at', startOfNextMonth.toISOString())
           .order('created_at', { ascending: true })
@@ -129,7 +124,7 @@ export async function GET(request: NextRequest) {
 
     // 4. Detailed metrics for the target company
     const usedMessages = targetChats.length;
-    const monthlyQuota = Number(resolveCompanyQuota(targetCompany, quotaMap));
+    const monthlyQuota = resolveCompanyQuota(targetCompany);
     const isUnlimited = monthlyQuota === -1 || monthlyQuota >= 999999999;
     const percentUsed = isUnlimited ? 0 : Number(((usedMessages / monthlyQuota) * 100).toFixed(1));
     const alertLevel = quotaAlertLevel(percentUsed, isUnlimited);
@@ -203,7 +198,7 @@ export async function GET(request: NextRequest) {
       ? await Promise.all(
           companies.map(async (comp: any) => {
             const cUsed = await countChats(comp.id, startOfMonth, startOfNextMonth);
-            const cQuota = Number(resolveCompanyQuota(comp, quotaMap));
+            const cQuota = resolveCompanyQuota(comp);
             const isCUnlimited = cQuota === -1 || cQuota >= 999999999;
             const cPercent = isCUnlimited ? 0 : Number(((cUsed / cQuota) * 100).toFixed(1));
             return {
@@ -269,21 +264,38 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     const { company_id, monthly_quota } = body;
 
-    const quotaRaw = Number(monthly_quota);
-    if (!company_id || isNaN(quotaRaw) || (quotaRaw < 1000 && quotaRaw !== -1)) {
+    const quotaNum = Number(monthly_quota);
+    if (!company_id || !Number.isInteger(quotaNum) || (quotaNum < 1000 && quotaNum !== -1)) {
       return NextResponse.json(
-        { error: 'กรุณาระบุโควต้าที่ถูกต้องเป็นตัวเลขอย่างน้อย 1,000 หรือเลือก -1 สำหรับไม่จำกัด' },
+        { error: 'กรุณาระบุโควต้าที่ถูกต้องเป็นจำนวนเต็มอย่างน้อย 1,000 หรือเลือก -1 สำหรับไม่จำกัด' },
         { status: 400 }
       );
     }
 
-    const quotaNum = quotaRaw === -1 ? -1 : Math.max(1000, quotaRaw);
-    setCompanyQuotaInMemory(company_id, quotaNum);
+    const { data: company, error: readErr } = await db
+      .from('companies')
+      .select(`id, ${PACKAGE_COLUMNS}`)
+      .eq('id', company_id)
+      .maybeSingle();
+    if (readErr) throw readErr;
+    if (!company) return NextResponse.json({ error: 'ไม่พบบริษัทนี้' }, { status: 404 });
 
-    // Try updating in companies table if column exists
-    try {
-      await db.from('companies').update({ quota: quotaNum }).eq('id', company_id);
-    } catch {}
+    const previousQuota = resolveCompanyQuota(company);
+    if (previousQuota === quotaNum) {
+      // Nothing to change; writing would reset a Telegram group limit that was set by hand
+      return NextResponse.json({
+        success: true,
+        message: 'โควต้าเท่าเดิม ไม่มีการเปลี่ยนแปลง',
+        quota: quotaNum,
+        is_unlimited: quotaNum === -1,
+      });
+    }
+
+    const { error: updateErr } = await db
+      .from('companies')
+      .update(packageFieldsFromQuota(quotaNum))
+      .eq('id', company_id);
+    if (updateErr) throw updateErr;
 
     // Audit log
     try {
@@ -293,7 +305,7 @@ export async function PATCH(request: NextRequest) {
           user_id: session.id,
           user_name: session.name || 'Admin',
           action_type: 'UPDATE_COMPANY_QUOTA',
-          details: { company_id, new_quota: quotaNum, is_unlimited: quotaNum === -1 },
+          details: { company_id, previous_quota: previousQuota, new_quota: quotaNum, is_unlimited: quotaNum === -1 },
           created_at: new Date().toISOString(),
         },
       ]);

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase, supabaseAdmin } from '@/lib/supabase';
 import { verifyApiAuth } from '@/lib/auth';
 import {
-  hydrateCompanyQuotas,
+  PACKAGE_COLUMNS,
   resolveCompanyQuota,
   getPackageInfoFromQuota,
 } from '@/lib/companyQuotaStore';
@@ -37,8 +37,8 @@ export async function GET(request: NextRequest) {
       .from('companies')
       .select(
         canSeeSecrets
-          ? 'id, name, domain, client_id, client_secret, package_status, created_at'
-          : 'id, name, domain, client_id, package_status, created_at'
+          ? `id, name, domain, client_id, client_secret, package_status, ${PACKAGE_COLUMNS}, created_at`
+          : `id, name, domain, client_id, package_status, ${PACKAGE_COLUMNS}, created_at`
       )
       .order('created_at', { ascending: false });
 
@@ -51,10 +51,7 @@ export async function GET(request: NextRequest) {
       query = query.in('id', allowedIds);
     }
 
-    const [{ data: companies, error }, quotaMap] = await Promise.all([
-      query.abortSignal(controller.signal),
-      hydrateCompanyQuotas(),
-    ]);
+    const { data: companies, error } = await query.abortSignal(controller.signal);
 
     clearTimeout(timeoutId);
 
@@ -64,7 +61,7 @@ export async function GET(request: NextRequest) {
     const merged = sanitizeList(dbList);
 
     const enriched = merged.map((comp: any) => {
-      const quota = resolveCompanyQuota(comp, quotaMap);
+      const quota = resolveCompanyQuota(comp);
       const pkg = getPackageInfoFromQuota(quota);
       return {
         ...comp,
