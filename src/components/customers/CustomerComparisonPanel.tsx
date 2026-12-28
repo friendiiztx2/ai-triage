@@ -13,12 +13,14 @@ export interface CustomerSelectedState {
 interface CustomerComparisonPanelProps {
   selectedCustomers: CustomerSelectedState[];
   onCloseCustomer: (custId: string) => void;
+  onEraseCustomer?: (cust: any) => void;
   language: 'th' | 'en';
 }
 
 export default function CustomerComparisonPanel({
   selectedCustomers,
   onCloseCustomer,
+  onEraseCustomer,
   language,
 }: CustomerComparisonPanelProps) {
   if (selectedCustomers.length === 0) {
@@ -44,6 +46,7 @@ export default function CustomerComparisonPanel({
           chats={panel.chats}
           isLoading={panel.loading}
           onClose={onCloseCustomer}
+          onErase={onEraseCustomer}
           language={language}
         />
       ))}

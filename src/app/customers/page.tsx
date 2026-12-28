@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useLanguage } from '@/components/LanguageContext';
 import CustomerListPanel from '@/components/customers/CustomerListPanel';
+import EraseCustomerModal from '@/components/customers/EraseCustomerModal';
 import CustomerComparisonPanel, { CustomerSelectedState } from '@/components/customers/CustomerComparisonPanel';
 
 export default function CustomersPage() {
@@ -13,9 +14,15 @@ export default function CustomersPage() {
   
   // Selected customers comparison list
   const [selectedCustomers, setSelectedCustomers] = useState<CustomerSelectedState[]>([]);
+  const [canErase, setCanErase] = useState(false);
+  const [erasing, setErasing] = useState<any>(null);
   const [, setCategories] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    try {
+      // Only decides whether the button shows; the API checks the role itself
+      setCanErase(JSON.parse(localStorage.getItem('user_session') || 'null')?.role === 'system_admin');
+    } catch {}
     fetchCustomers();
   }, []);
 
@@ -99,6 +106,13 @@ export default function CustomersPage() {
     setSelectedCustomers((prev) => prev.filter((item) => item.cust.id !== custId));
   };
 
+  // The customer may still have chats with another company, so ask the server instead of guessing
+  const handleErased = async (custId: string) => {
+    handleCloseCustomer(custId);
+    const res = await fetch(`/api/customers/${encodeURIComponent(custId)}/erase`, { cache: 'no-store' }).catch(() => null);
+    if (res?.status === 404) setCustomers((prev) => prev.filter((c: any) => c.id !== custId));
+  };
+
   return (
     <div className="space-y-8">
       {/* Page Title */}
@@ -137,10 +151,21 @@ export default function CustomersPage() {
           <CustomerComparisonPanel
             selectedCustomers={selectedCustomers}
             onCloseCustomer={handleCloseCustomer}
+            onEraseCustomer={canErase ? setErasing : undefined}
             language={language}
           />
         </div>
       </div>
+
+      {erasing && (
+        <EraseCustomerModal
+          key={erasing.id}
+          customer={erasing}
+          onClose={() => setErasing(null)}
+          onDone={() => handleErased(erasing.id)}
+          language={language}
+        />
+      )}
     </div>
   );
 }

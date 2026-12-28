@@ -3,7 +3,7 @@
 import React from 'react';
 import { customerDisplayName } from '@/lib/customerName';
 import Link from 'next/link';
-import { X, RefreshCw, Inbox, Clock } from 'lucide-react';
+import { X, Trash2, RefreshCw, Inbox, Clock } from 'lucide-react';
 import { getCategoryLabel } from '@/lib/categories';
 
 interface CustomerHistoryCardProps {
@@ -12,6 +12,8 @@ interface CustomerHistoryCardProps {
   chats: any[];
   isLoading: boolean;
   onClose: (custId: string) => void;
+  /** Only given to system admins */
+  onErase?: (cust: any) => void;
   language: 'th' | 'en';
 }
 
@@ -21,6 +23,7 @@ export default function CustomerHistoryCard({
   chats,
   isLoading,
   onClose,
+  onErase,
   language,
 }: CustomerHistoryCardProps) {
   return (
@@ -41,6 +44,17 @@ export default function CustomerHistoryCard({
           </div>
         </div>
 
+        <div className="flex items-center gap-1 shrink-0">
+          {onErase && (
+            <button
+              type="button"
+              onClick={() => onErase(cust)}
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-955/40 transition cursor-pointer"
+            >
+              <Trash2 size={13} />
+              {language === 'th' ? 'ลบข้อมูล' : 'Delete data'}
+            </button>
+          )}
         <button
           type="button"
           onClick={() => onClose(cust.id)}
@@ -49,6 +63,7 @@ export default function CustomerHistoryCard({
         >
           <X size={16} />
         </button>
+        </div>
       </div>
 
       {/* Body: Chat History */}
