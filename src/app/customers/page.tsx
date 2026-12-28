@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MousePointerClick } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowLeft, MousePointerClick } from 'lucide-react';
 import { useLanguage } from '@/components/LanguageContext';
 import CustomerListPanel, { CUSTOMERS_PER_PAGE, type Customer, type CustomerSort } from '@/components/customers/CustomerListPanel';
 import CustomerDetailPanel from '@/components/customers/CustomerDetailPanel';
@@ -94,13 +95,22 @@ export default function CustomersPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-semibold text-neutral-900 dark:text-neutral-100 tracking-tight font-display">
-          {th ? 'ทะเบียนลูกค้า' : 'Customers'}
-        </h1>
-        <p className="text-neutral-500 dark:text-neutral-400 text-xs sm:text-sm mt-0.5">
-          {th ? 'ค้นหาลูกค้าและดูประวัติแชทของแต่ละคน' : 'Find a customer and read their chat history'}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-semibold text-neutral-900 dark:text-neutral-100 tracking-tight font-display">
+            {th ? 'ทะเบียนลูกค้า' : 'Customers'}
+          </h1>
+          <p className="text-neutral-500 dark:text-neutral-400 text-xs sm:text-sm mt-0.5">
+            {th ? 'ค้นหาลูกค้าและดูประวัติแชทของแต่ละคน' : 'Find a customer and read their chat history'}
+          </p>
+        </div>
+        <Link
+          href="/chats"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200/80 dark:border-neutral-800/80 bg-white/70 dark:bg-neutral-900/70 text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100/60 dark:hover:bg-neutral-800/60 transition-colors shadow-xs whitespace-nowrap"
+        >
+          <ArrowLeft size={13} />
+          {th ? 'กลับไปรายการแชต' : 'Back to chats'}
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(300px,2fr)_3fr] gap-5 items-start">
