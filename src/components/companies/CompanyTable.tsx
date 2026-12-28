@@ -15,7 +15,7 @@ import {
   Calendar,
   PauseCircle,
   PlayCircle,
-  RefreshCw,
+  RotateCcwKey,
 } from 'lucide-react';
 import type { CompanyAction } from '@/components/companies/CompanyActionModal';
 
@@ -161,6 +161,9 @@ export default function CompanyTable({
               const isUnlimited = c.is_unlimited || quotaNum === -1 || quotaNum >= 999999999;
               const pkgName = c.package_name || 'Pro';
               const isStopped = c.package_status === 'suspended' || c.package_status === 'cancelled';
+              const toggleLabel = isStopped
+                ? language === 'th' ? 'เปิดใช้งานบริษัท' : 'Reactivate'
+                : language === 'th' ? 'ระงับบริษัท' : 'Suspend';
 
               return (
                 <tr
@@ -313,28 +316,29 @@ export default function CompanyTable({
                   {/* Pinned on wide screens: the table scrolls sideways and the buttons must stay visible */}
                   {onAction && (
                     <td className="py-3.5 px-4 md:sticky md:right-0 md:border-l border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900">
-                      <div className="flex flex-col items-start gap-1.5">
+                      {/* Icons only: each one opens a dialog that names the action and the company before anything changes */}
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => onAction(c, 'rotate')}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-neutral-200 dark:border-neutral-700 font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 whitespace-nowrap transition-colors cursor-pointer"
+                          aria-label={`${language === 'th' ? 'เปลี่ยน Secret' : 'Change secret'}: ${c.name}`}
+                          title={language === 'th' ? 'เปลี่ยน Secret' : 'Change secret'}
+                          className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
                         >
-                          <RefreshCw size={12} />
-                          {language === 'th' ? 'เปลี่ยน Secret' : 'Change secret'}
+                          <RotateCcwKey size={15} />
                         </button>
                         <button
                           type="button"
                           onClick={() => onAction(c, isStopped ? 'activate' : 'suspend')}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                          aria-label={`${toggleLabel}: ${c.name}`}
+                          title={toggleLabel}
+                          className={`h-8 w-8 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
                             isStopped
                               ? 'border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
                               : 'border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
                           }`}
                         >
-                          {isStopped ? <PlayCircle size={12} /> : <PauseCircle size={12} />}
-                          {isStopped
-                            ? language === 'th' ? 'เปิดใช้งาน' : 'Reactivate'
-                            : language === 'th' ? 'ระงับบริษัท' : 'Suspend'}
+                          {isStopped ? <PlayCircle size={15} /> : <PauseCircle size={15} />}
                         </button>
                       </div>
                     </td>

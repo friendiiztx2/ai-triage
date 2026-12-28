@@ -1,100 +1,181 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { customerDisplayName } from '@/lib/customerName';
-import { Search, User, RefreshCw, ChevronRight } from 'lucide-react';
+import PageNumbers from '@/components/ui/PageNumbers';
+import SelectDropdown from '@/components/ui/SelectDropdown';
+import { RefreshCw, Search, User, X } from 'lucide-react';
+
+export const CUSTOMERS_PER_PAGE = 20;
+
+export type CustomerSort = 'recent' | 'chats' | 'name';
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  total_chats: number;
+  last_chat_at: string | null;
+  company_names: string[];
+}
 
 interface CustomerListPanelProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
-  customers: any[];
+  sort: CustomerSort;
+  onSortChange: (sort: CustomerSort) => void;
+  /** Customers after search and sort */
+  customers: Customer[];
+  page: number;
+  onPageChange: (page: number) => void;
   loading: boolean;
-  selectedCustomerIds: string[];
-  onSelectCustomer: (customer: any) => void;
-  language: string;
+  error: string;
+  onRetry: () => void;
+  selectedId: string | null;
+  onSelect: (customer: Customer) => void;
+  /** Off when one company is chosen in the sidebar: every row would say the same */
+  showCompany: boolean;
+  language: 'th' | 'en';
+}
+
+export function formatChatDate(value: string | null, language: 'th' | 'en', withTime = false): string {
+  if (!value) return '-';
+  return new Date(value).toLocaleString(language === 'th' ? 'th-TH' : 'en-GB', {
+    timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit',
+    ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
+  });
 }
 
 export default function CustomerListPanel({
-  searchQuery,
-  onSearchChange,
-  customers,
-  loading,
-  selectedCustomerIds,
-  onSelectCustomer,
-  language,
+  searchQuery, onSearchChange, sort, onSortChange, customers, page, onPageChange,
+  loading, error, onRetry, selectedId, onSelect, showCompany, language,
 }: CustomerListPanelProps) {
+  const th = language === 'th';
+  const panelRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const first = (page - 1) * CUSTOMERS_PER_PAGE;
+  const visible = customers.slice(first, first + CUSTOMERS_PER_PAGE);
+  const total = customers.length.toLocaleString();
+
+  const goToPage = (next: number) => {
+    onPageChange(next);
+    // Start the new page from its first row: the list scrolls by itself on computers, the whole page on phones
+    if (listRef.current) listRef.current.scrollTop = 0;
+    if (window.matchMedia('(max-width: 1023px)').matches) panelRef.current?.scrollIntoView();
+  };
+
   return (
-    <div className="space-y-4">
-      {/* Search Input Box */}
-      <div className="backdrop-blur-xl bg-white/70 dark:bg-neutral-900/70 border border-neutral-200/80 dark:border-neutral-800/80 p-4 rounded-xl shadow-xs transition-all duration-250">
+    <div ref={panelRef} className="scroll-mt-16 bg-white/80 dark:bg-neutral-900/70 border border-neutral-200/80 dark:border-neutral-800/80 rounded-xl shadow-xs overflow-hidden flex flex-col lg:h-[calc(100dvh-11rem)] lg:min-h-[420px]">
+      <div className="p-3 space-y-2.5 border-b border-neutral-100 dark:border-neutral-800/60 shrink-0">
         <div className="relative">
-          <Search className="absolute left-3.5 top-3.5 text-neutral-400" size={16} />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" size={16} />
           <input
             type="text"
-            placeholder={language === 'th' ? 'ค้นหาลูกค้าด้วย ชื่อ, อีเมล หรือเบอร์โทร...' : 'Search by name, email or phone...'}
+            aria-label={th ? 'ค้นหาลูกค้า' : 'Search customers'}
+            placeholder={th ? 'ค้นหาชื่อ เบอร์โทร อีเมล หรือรหัสลูกค้า' : 'Search name, phone, email or id'}
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800/80 rounded-xl pl-10 pr-4 py-2.5 text-xs focus:border-neutral-400 dark:focus:border-neutral-600 focus:outline-none transition font-medium text-neutral-800 dark:text-neutral-100 shadow-xs"
+            className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg pl-9 pr-9 py-2.5 text-sm focus:border-brand-600/70 focus:outline-none transition text-neutral-800 dark:text-neutral-100"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label={th ? 'ล้างคำค้นหา' : 'Clear search'}
+              onClick={() => onSearchChange('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs text-neutral-500 dark:text-neutral-400" role="status">
+            {loading || error
+              ? ''
+              : visible.length < customers.length
+                ? th ? `${first + 1}–${first + visible.length} จาก ${total} คน` : `${first + 1}–${first + visible.length} of ${total}`
+                : th ? `${total} คน` : `${total} customers`}
+          </span>
+          <div className="w-40 shrink-0">
+            <SelectDropdown
+              aria-label={th ? 'เรียงลำดับ' : 'Sort by'}
+              value={sort}
+              onChange={(value) => onSortChange(value as CustomerSort)}
+              align="right"
+              options={[
+                { value: 'recent', label: th ? 'ติดต่อล่าสุด' : 'Latest contact' },
+                { value: 'chats', label: th ? 'แชทมากที่สุด' : 'Most chats' },
+                { value: 'name', label: th ? 'ชื่อ ก-ฮ' : 'Name' },
+              ]}
+            />
+          </div>
         </div>
       </div>
 
-      {/* Customer List Container */}
-      <div className="backdrop-blur-xl bg-white/70 dark:bg-neutral-900/70 border border-neutral-200/80 dark:border-neutral-800/80 rounded-xl shadow-xs overflow-hidden transition-all duration-250">
+      <div ref={listRef} className="flex-1 min-h-0 lg:overflow-y-auto">
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-20 gap-3 text-neutral-400 dark:text-neutral-500">
-            <RefreshCw size={28} className="animate-spin text-indigo-600 dark:text-indigo-400" />
-            <span className="text-xs font-semibold">{language === 'th' ? 'กำลังโหลดทะเบียนรายชื่อลูกค้า...' : 'Loading customers registry...'}</span>
+          <div className="flex items-center justify-center py-16 gap-2 text-sm text-neutral-500 dark:text-neutral-400">
+            <RefreshCw size={18} className="animate-spin text-brand-600" />
+            {th ? 'กำลังโหลดรายชื่อลูกค้า...' : 'Loading customers...'}
+          </div>
+        ) : error ? (
+          <div className="px-6 py-12 text-center text-sm space-y-3">
+            <p role="alert" className="text-rose-600 dark:text-rose-400">{error}</p>
+            <button type="button" onClick={onRetry} className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer">
+              {th ? 'ลองใหม่' : 'Try again'}
+            </button>
           </div>
         ) : customers.length === 0 ? (
-          <div className="p-12 text-center text-neutral-400 dark:text-neutral-500 text-xs flex flex-col items-center justify-center gap-3">
-            <User size={32} className="text-neutral-300 dark:text-neutral-700" />
-            <span>{language === 'th' ? 'ไม่พบข้อมูลทะเบียนลูกค้าในระบบ' : 'No customer records found in the system'}</span>
+          <div className="px-6 py-12 text-center text-sm text-neutral-500 dark:text-neutral-400 flex flex-col items-center gap-2">
+            <User size={26} className="text-neutral-300 dark:text-neutral-700" />
+            {searchQuery ? (th ? `ไม่พบลูกค้าที่ตรงกับ “${searchQuery}”` : `No customer matches “${searchQuery}”`) : th ? 'ยังไม่มีลูกค้า' : 'No customers yet'}
           </div>
         ) : (
-          <div className="divide-y divide-neutral-100 dark:divide-neutral-800/60">
-            {customers.map((cust) => {
-              const isOpened = selectedCustomerIds.includes(cust.id);
-
+          <ul className="divide-y divide-neutral-100 dark:divide-neutral-800/60">
+            {visible.map((customer) => {
+              const name = customerDisplayName(customer.name, customer.id, null, language);
+              const isSelected = customer.id === selectedId;
+              const company = showCompany ? customer.company_names[0] : '';
+              const moreCompanies = customer.company_names.length - 1;
               return (
-                <div 
-                  key={cust.id} 
-                  onClick={() => onSelectCustomer(cust)}
-                  className={`p-4 flex items-center justify-between hover:bg-neutral-50/70 dark:hover:bg-neutral-800/40 transition-colors cursor-pointer group ${
-                    isOpened ? 'bg-brand-50/60 dark:bg-brand-955/30 font-semibold' : ''
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-brand-600 flex items-center justify-center font-medium text-white text-xs shadow-xs shrink-0">
-                      {customerDisplayName(cust.name, cust.id).charAt(0)}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-xs text-neutral-800 dark:text-neutral-200 block" title={cust.id}>{customerDisplayName(cust.name, cust.id)}</span>
-                        {isOpened && (
-                          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-955/60 dark:text-brand-300 border border-brand-600/20">
-                            กำลังเปิด
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-xs text-neutral-400 dark:text-neutral-500 font-mono">
-                        {cust.phone || cust.email || `ID: ${cust.id?.substring(0, 8)}...`}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-extrabold px-2 py-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400">
-                      {cust.total_chats || 1} เคส
+                <li key={customer.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(customer)}
+                    aria-current={isSelected || undefined}
+                    title={customer.id}
+                    className={`w-full text-left px-3.5 py-2.5 lg:py-2 flex items-center gap-3 border-l-[3px] transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'border-brand-600 bg-brand-50/70 dark:bg-brand-955/30'
+                        : 'border-transparent hover:bg-neutral-50 dark:hover:bg-neutral-800/40'
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-neutral-800 dark:text-neutral-100">{name}</span>
+                        {company && (
+                        <span className="block truncate text-xs text-neutral-500 dark:text-neutral-400">
+                          {company}{moreCompanies > 0 ? ` +${moreCompanies}` : ''}
+                        </span>
+                      )}
                     </span>
-                    <ChevronRight size={14} className="text-neutral-300 dark:text-neutral-600 group-hover:text-indigo-600 group-hover:translate-x-1 transition-all" />
-                  </div>
-                </div>
+                    <span className="shrink-0 text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">{formatChatDate(customer.last_chat_at, language)}</span>
+                    <span className="shrink-0 min-w-12 text-right text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
+                      {customer.total_chats.toLocaleString()} {th ? 'แชท' : customer.total_chats === 1 ? 'chat' : 'chats'}
+                    </span>
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </div>
+
+      {!loading && !error && customers.length > CUSTOMERS_PER_PAGE && (
+        <div className="px-2 py-2.5 border-t border-neutral-100 dark:border-neutral-800/60 shrink-0">
+          <PageNumbers page={page} totalPages={Math.ceil(customers.length / CUSTOMERS_PER_PAGE)} onChange={goToPage} language={language} />
+        </div>
+      )}
     </div>
   );
 }

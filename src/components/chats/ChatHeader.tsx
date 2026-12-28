@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Volume2, VolumeX, Bell, BellOff, Tag, Download, ChevronDown, FileText, ExternalLink } from 'lucide-react';
+import Link from 'next/link';
+import { Users, Volume2, VolumeX, Bell, BellOff, Tag, Download, ChevronDown, FileText, ExternalLink } from 'lucide-react';
 
 interface ChatHeaderProps {
   soundEnabled: boolean;
@@ -56,6 +57,15 @@ export default function ChatHeader({
 
       {/* Action Header Buttons */}
       <div className="flex flex-wrap items-center gap-2">
+        {/* Customers page: not in the sidebar, so this is the way in */}
+        <Link
+          href="/customers"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200/80 dark:border-neutral-800/80 bg-white/70 dark:bg-neutral-900/70 text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100/60 dark:hover:bg-neutral-800/60 transition-colors shadow-xs backdrop-blur-md whitespace-nowrap"
+        >
+          <Users size={12} />
+          <span>{language === 'th' ? 'ทะเบียนลูกค้า' : 'Customers'}</span>
+        </Link>
+
         {/* Sound Toggle Button */}
         <button
           onClick={onToggleSound}

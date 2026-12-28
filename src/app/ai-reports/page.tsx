@@ -10,7 +10,6 @@ import {
   CheckCircle2, 
   Clock, 
   SearchCode, 
-  ExternalLink, 
   MessageSquare, 
   Filter, 
   Copy, 
@@ -21,6 +20,8 @@ import {
   Save,
   Loader2
 } from 'lucide-react';
+import SelectDropdown from '@/components/ui/SelectDropdown';
+import ChatPriorityBadge from '@/components/chats/table/ChatPriorityBadge';
 import { useLanguage } from '@/components/LanguageContext';
 
 interface ReportItem {
@@ -58,10 +59,17 @@ const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string; b
   ignored: { label: 'ไม่ใช่ปัญหา', bg: 'bg-neutral-100 dark:bg-neutral-800', text: 'text-neutral-600 dark:text-neutral-400', border: 'border-neutral-200 dark:border-neutral-700', icon: X },
 };
 
+const STATUS_OPTIONS = Object.entries(STATUS_CONFIG).map(([value, { label, icon: Icon, text }]) => ({
+  value,
+  label,
+  icon: <Icon size={15} className={text} />,
+}));
+
 export default function UserIssuesPage() {
   const { language } = useLanguage();
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saveError, setSaveError] = useState('');
   const [userProfile, setUserProfile] = useState<any>(null);
 
   // Filters
@@ -106,18 +114,21 @@ export default function UserIssuesPage() {
   };
 
   const handleUpdateStatus = async (reportId: string, newStatus: string) => {
+    setSaveError('');
     try {
       // Optimistic UI update
       setReports((prev) =>
         prev.map((item) => (item.id === reportId ? { ...item, status: newStatus as any } : item))
       );
 
-      await fetch('/api/chats/reports', {
+      const res = await fetch('/api/chats/reports', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: reportId, status: newStatus }),
       });
+      if (!res.ok) throw new Error(String(res.status));
     } catch (err) {
+      setSaveError('เปลี่ยนสถานะไม่สำเร็จ กรุณาลองใหม่');
       console.error('Failed to update status:', err);
       fetchReports();
     }
@@ -126,6 +137,7 @@ export default function UserIssuesPage() {
   const handleSaveDeveloperNotes = async () => {
     if (!editingNotesItem) return;
     setSavingNotes(true);
+    setSaveError('');
     try {
       setReports((prev) =>
         prev.map((item) =>
@@ -133,15 +145,18 @@ export default function UserIssuesPage() {
         )
       );
 
-      await fetch('/api/chats/reports', {
+      const res = await fetch('/api/chats/reports', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: editingNotesItem.id, developer_notes: notesText }),
       });
+      if (!res.ok) throw new Error(String(res.status));
 
       setEditingNotesItem(null);
     } catch (err) {
       console.error('Failed to save developer notes:', err);
+      setSaveError('บันทึกโน้ตไม่สำเร็จ กรุณาลองใหม่');
+      fetchReports();
     } finally {
       setSavingNotes(false);
     }
@@ -318,9 +333,9 @@ export default function UserIssuesPage() {
       </div>
 
       {/* 3. Filter & Search Toolbar */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 p-3 sm:p-4 rounded-xl shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 p-3 sm:p-4 rounded-xl shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         {/* Search */}
-        <div className="relative flex-1 max-w-md">
+        <div className="relative w-full xl:flex-1 xl:max-w-md">
           <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
           <input
             type="text"
@@ -334,22 +349,19 @@ export default function UserIssuesPage() {
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Status Tabs */}
-          <div className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-xl text-xs">
-            {[
-              { id: 'all', label: 'ทั้งหมด' },
-              { id: 'pending', label: 'รอดำเนินการ' },
-              { id: 'investigating', label: 'กำลังตรวจ' },
-              { id: 'resolved', label: 'แก้ไขแล้ว' },
-            ].map((tab) => (
+          <div className="flex flex-wrap items-center gap-1 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-xl text-xs">
+            {[{ value: 'all', label: 'ทั้งหมด', icon: null }, ...STATUS_OPTIONS].map((tab) => (
               <button
-                key={tab.id}
-                onClick={() => setStatusFilter(tab.id)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
-                  statusFilter === tab.id
+                key={tab.value}
+                onClick={() => setStatusFilter(tab.value)}
+                aria-pressed={statusFilter === tab.value}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+                  statusFilter === tab.value
                     ? 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 shadow-2xs'
                     : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
                 }`}
               >
+                {tab.icon}
                 {tab.label}
               </button>
             ))}
@@ -369,194 +381,159 @@ export default function UserIssuesPage() {
         </div>
       </div>
 
-      {/* 4. Reports Table */}
+      {saveError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{saveError}</p>}
+
+      {/* 4. Reports: a table on computers, one card per report on phones */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-xl shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs divide-y divide-neutral-200/80 dark:divide-neutral-800">
-            <thead className="bg-neutral-50/75 dark:bg-neutral-950/60 text-neutral-500 dark:text-neutral-400 font-medium whitespace-nowrap">
+        {loading ? (
+          <div className="px-4 py-12 flex flex-col items-center gap-2 text-xs text-neutral-400">
+            <Loader2 size={24} className="animate-spin text-sky-500" />
+            <span>กำลังโหลดข้อมูลรายงานปัญหา...</span>
+          </div>
+        ) : filteredReports.length === 0 ? (
+          <div className="px-4 py-12 flex flex-col items-center gap-2 text-center text-xs text-neutral-400">
+            <CheckCircle2 size={30} className="text-emerald-500/60" />
+            <span className="font-medium text-neutral-700 dark:text-neutral-300">ไม่พบรายงานปัญหาที่ตรงตามเงื่อนไข</span>
+            <span>
+              {reports.length === 0
+                ? 'ยังไม่มีรายงานปัญหา AI ถูกส่งเข้ามาในระบบ'
+                : 'ลองเปลี่ยนคำค้นหาหรือตัวกรองด้านบนเพื่อดูข้อมูลเพิ่มเติม'}
+            </span>
+          </div>
+        ) : (
+          <table className="block md:table md:table-fixed w-full text-left text-xs">
+            <thead className="hidden md:table-header-group bg-neutral-50/75 dark:bg-neutral-950/60 text-neutral-500 dark:text-neutral-400 font-medium whitespace-nowrap">
               <tr>
-                <th className="px-4 py-3.5">วัน-เวลา</th>
-                <th className="px-4 py-3.5">แชต / ลูกค้า</th>
-                <th className="px-4 py-3.5">ปัญหาที่พบ</th>
-                <th className="px-4 py-3.5">AI วิเคราะห์ไว้เดิม</th>
-                <th className="px-4 py-3.5">ข้อความจากผู้แจ้ง</th>
-                <th className="px-4 py-3.5">ผู้รายงาน</th>
-                <th className="px-4 py-3.5">สถานะ</th>
-                <th className="px-4 py-3.5 text-right">การจัดการ</th>
+                <th className="px-4 py-3 w-[15%]">แจ้งเมื่อ / ผู้แจ้ง</th>
+                <th className="px-3 py-3 w-[14%]">แชต / ลูกค้า</th>
+                <th className="px-3 py-3 w-[18%]">ปัญหาที่พบ</th>
+                <th className="px-3 py-3">AI วิเคราะห์ไว้เดิม</th>
+                <th className="px-3 py-3 w-[16%]">ข้อความจากผู้แจ้ง</th>
+                <th className="px-2 py-3 w-16 text-center">สถานะ</th>
+                <th className="pl-2 pr-4 py-3 w-24 text-right">จัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800/80">
-              {loading ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-neutral-400">
-                    <div className="flex flex-col items-center justify-center space-y-2">
-                      <Loader2 size={24} className="animate-spin text-sky-500" />
-                      <span>กำลังโหลดข้อมูลรายงานปัญหา...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : filteredReports.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-neutral-400">
-                    <div className="flex flex-col items-center justify-center space-y-2">
-                      <CheckCircle2 size={30} className="text-emerald-500/60" />
-                      <span className="font-medium text-neutral-700 dark:text-neutral-300">
-                        ไม่พบรายงานปัญหาที่ตรงตามเงื่อนไข
-                      </span>
-                      <span className="text-xs text-neutral-400">
-                        {reports.length === 0
-                          ? 'ยังไม่มีรายงานปัญหา AI ถูกส่งเข้ามาในระบบ'
-                          : 'ลองเปลี่ยนคำค้นหาหรือตัวกรองด้านบนเพื่อดูข้อมูลเพิ่มเติม'}
-                      </span>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                filteredReports.map((report) => {
-                  const statusConf = STATUS_CONFIG[report.status] || STATUS_CONFIG.pending;
-                  const StatusIcon = statusConf.icon;
-
-                  return (
-                    <tr
-                      key={report.id}
-                      className="hover:bg-neutral-50/60 dark:hover:bg-neutral-800/30 transition-colors"
-                    >
-                      {/* 1. Date */}
-                      <td className="px-4 py-3.5 text-neutral-500 font-mono whitespace-nowrap text-xs">
+            <tbody className="block md:table-row-group divide-y divide-neutral-100 dark:divide-neutral-800/80 border-t border-neutral-100 dark:border-neutral-800/80">
+              {filteredReports.map((report) => {
+                const statusConf = STATUS_CONFIG[report.status] || STATUS_CONFIG.pending;
+                const ai = report.ai_snapshot;
+                return (
+                  <tr
+                    key={report.id}
+                    className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-y-2 px-4 py-3 md:table-row hover:bg-neutral-50/60 dark:hover:bg-neutral-800/30 transition-colors"
+                  >
+                    {/* 1. When and who */}
+                    <td className="md:px-4 md:py-2.5 min-w-0">
+                      <div className="text-neutral-700 dark:text-neutral-300 tabular-nums">
                         {new Date(report.created_at).toLocaleString('th-TH', {
-                          day: '2-digit',
-                          month: '2-digit',
+                          day: 'numeric',
+                          month: 'short',
                           year: '2-digit',
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
-                      </td>
+                      </div>
+                      <div className="text-neutral-500 dark:text-neutral-400 truncate" title={report.reported_by}>{report.reported_by}</div>
+                    </td>
 
-                      {/* 2. Chat ID & Customer */}
-                      <td className="px-4 py-3.5 max-w-[170px]">
-                        <div className="space-y-1">
-                          <div className="font-semibold text-neutral-900 dark:text-neutral-100 truncate">
-                            {report.customer_name || 'ลูกค้า'}
-                          </div>
-                          <div className="flex items-center gap-1 font-mono text-xs text-neutral-500">
-                            <span className="truncate max-w-[100px]" title={report.chat_id}>
-                              #{report.chat_id.slice(-8)}
+                    {/* 2. Chat ID & Customer */}
+                    <td className="order-1 md:order-none col-span-3 md:px-3 md:py-2.5 min-w-0">
+                      <div className="font-semibold text-neutral-900 dark:text-neutral-100 truncate">{report.customer_name || 'ลูกค้า'}</div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(report.chat_id, report.id)}
+                        className="max-w-full inline-flex items-center gap-1 font-mono text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 cursor-pointer"
+                        title={`คัดลอกรหัสแชต ${report.chat_id}`}
+                      >
+                        <span className="truncate">#{report.chat_id.slice(-8)}</span>
+                        {copiedId === report.id ? <Check size={11} className="shrink-0 text-emerald-500" /> : <Copy size={11} className="shrink-0" />}
+                      </button>
+                    </td>
+
+                    {/* 3. Reason Tags */}
+                    <td className="order-2 md:order-none col-span-3 md:px-3 md:py-2.5 min-w-0">
+                      <div className="flex flex-wrap gap-1">
+                        {(report.reasons || []).map((reasonKey) => {
+                          const info = REASON_MAP[reasonKey] || REASON_MAP.other;
+                          return (
+                            <span key={reasonKey} className={`max-w-full truncate font-medium px-2 py-0.5 rounded-lg border ${info.color}`} title={REASON_MAP[reasonKey] ? info.label : reasonKey}>
+                              {REASON_MAP[reasonKey] ? info.label : reasonKey}
                             </span>
-                            <button
-                              onClick={() => handleCopy(report.chat_id, report.id)}
-                              className="text-neutral-400 hover:text-neutral-700 dark:hover:text-white"
-                              title="คัดลอก Chat ID เต็ม"
-                            >
-                              {copiedId === report.id ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
-                            </button>
-                          </div>
-                        </div>
-                      </td>
+                          );
+                        })}
+                      </div>
+                    </td>
 
-                      {/* 3. Reason Tags */}
-                      <td className="px-4 py-3.5">
-                        <div className="flex flex-wrap gap-1 max-w-[180px]">
-                          {(report.reasons || []).map((reasonKey) => {
-                            const info = REASON_MAP[reasonKey] || { label: reasonKey, icon: '📌', color: 'bg-neutral-100 text-neutral-600' };
-                            return (
-                              <span
-                                key={reasonKey}
-                                className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-lg border whitespace-nowrap ${info.color}`}
-                              >
-                                <span>{info.icon}</span>
-                                <span>{info.label}</span>
-                              </span>
-                            );
-                          })}
-                        </div>
-                      </td>
+                    {/* 4. AI Snapshot */}
+                    <td className="order-3 md:order-none col-span-3 md:px-3 md:py-2.5 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-medium text-neutral-800 dark:text-neutral-200 truncate" title={ai?.category_name}>
+                          {ai?.category_name || 'ไม่ระบุหมวด'}
+                        </span>
+                        {ai?.priority && <span className="shrink-0"><ChatPriorityBadge priority={ai.priority} /></span>}
+                      </div>
+                      {ai?.summary && (
+                        <p className="mt-0.5 text-neutral-500 dark:text-neutral-400 truncate" title={ai.summary}>{ai.summary}</p>
+                      )}
+                    </td>
 
-                      {/* 4. AI Snapshot */}
-                      <td className="px-4 py-3.5 max-w-[190px]">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="px-2 py-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 font-medium text-xs truncate max-w-[130px]">
-                              {report.ai_snapshot?.category_name || 'ไม่ระบุหมวด'}
-                            </span>
-                            <span className="text-xs font-mono uppercase px-1.5 py-0.5 rounded-lg bg-neutral-200 dark:bg-neutral-800">
-                              {report.ai_snapshot?.priority || 'med'}
-                            </span>
-                          </div>
-                          {report.ai_snapshot?.summary && (
-                            <p className="text-xs text-neutral-500 dark:text-neutral-400 line-clamp-1 truncate" title={report.ai_snapshot.summary}>
-                              {report.ai_snapshot.summary}
-                            </p>
-                          )}
-                        </div>
-                      </td>
+                    {/* 5. User Comment */}
+                    <td className={`order-4 md:order-none col-span-3 md:px-3 md:py-2.5 min-w-0 ${report.comment ? '' : 'hidden md:table-cell'}`}>
+                      {report.comment ? (
+                        <p className="text-neutral-700 dark:text-neutral-300 line-clamp-2 break-words" title={report.comment}>{report.comment}</p>
+                      ) : (
+                        <span className="text-neutral-400" title="ไม่มีข้อความ">-</span>
+                      )}
+                    </td>
 
-                      {/* 5. User Comment */}
-                      <td className="px-4 py-3.5 max-w-[210px]">
-                        {report.comment ? (
-                          <div className="p-2 rounded-lg bg-neutral-50 dark:bg-neutral-950/40 border border-neutral-100 dark:border-neutral-800 text-xs text-neutral-700 dark:text-neutral-300 line-clamp-2">
-                            &ldquo;{report.comment}&rdquo;
-                          </div>
-                        ) : (
-                          <span className="text-neutral-400 text-xs italic">ไม่มีข้อความ</span>
-                        )}
-                      </td>
+                    {/* 6. Status: the icon opens the list of statuses */}
+                    <td className="md:px-2 md:py-2.5 md:text-center">
+                      <SelectDropdown
+                        iconOnly
+                        align="right"
+                        aria-label="สถานะ"
+                        value={STATUS_CONFIG[report.status] ? report.status : 'pending'}
+                        onChange={(value) => value !== report.status && handleUpdateStatus(report.id, value)}
+                        options={STATUS_OPTIONS}
+                        className={`${statusConf.bg} ${statusConf.border} hover:brightness-95 dark:hover:brightness-125`}
+                      />
+                    </td>
 
-                      {/* 6. Reporter */}
-                      <td className="px-4 py-3.5 text-neutral-600 dark:text-neutral-300 whitespace-nowrap text-xs">
-                        <span className="font-medium">{report.reported_by}</span>
-                      </td>
-
-                      {/* 7. Status Selector */}
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <select
-                          value={report.status}
-                          onChange={(e) => handleUpdateStatus(report.id, e.target.value)}
-                          className={`text-xs font-medium px-2.5 py-1 rounded-lg border focus:outline-none cursor-pointer ${statusConf.bg} ${statusConf.text} ${statusConf.border}`}
+                    {/* 7. Actions */}
+                    <td className="pl-1.5 md:pl-2 md:pr-4 md:py-2.5">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingNotesItem(report);
+                            setNotesText(report.developer_notes || '');
+                          }}
+                          className={`h-8 w-8 inline-flex items-center justify-center rounded-lg border transition cursor-pointer ${
+                            report.developer_notes
+                              ? 'bg-sky-50 border-sky-200 text-sky-700 dark:bg-sky-950/40 dark:border-sky-800 dark:text-sky-300'
+                              : 'bg-white dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700 text-neutral-500 hover:text-neutral-800 dark:hover:text-white'
+                          }`}
+                          aria-label={report.developer_notes ? 'แก้ไขโน้ต' : 'เพิ่มโน้ต'}
+                          title={report.developer_notes ? `โน้ต: ${report.developer_notes}` : 'เพิ่มโน้ต'}
                         >
-                          <option value="pending">⏳ รอดำเนินการ</option>
-                          <option value="investigating">🔍 กำลังตรวจสอบ</option>
-                          <option value="resolved">✅ แก้ไขแล้ว</option>
-                          <option value="ignored">⚪ ไม่ใช่ปัญหา</option>
-                        </select>
-                      </td>
-
-                      {/* 8. Actions */}
-                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {/* Dev Notes Button */}
-                          <button
-                            onClick={() => {
-                              setEditingNotesItem(report);
-                              setNotesText(report.developer_notes || '');
-                            }}
-                            className={`p-1.5 rounded-lg border transition cursor-pointer ${
-                              report.developer_notes
-                                ? 'bg-sky-50 border-sky-200 text-sky-700 dark:bg-sky-950/40 dark:border-sky-800 dark:text-sky-300'
-                                : 'bg-white dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700 text-neutral-500 hover:text-neutral-800 dark:hover:text-white'
-                            }`}
-                            title={report.developer_notes ? `โน้ต Dev: ${report.developer_notes}` : 'เพิ่มโน้ตการแก้ไขของ Dev'}
-                          >
-                            <FileEdit size={13} />
-                          </button>
-
-                          {/* Open Chat Link */}
-                          <Link
-                            href={`/chats?open=${encodeURIComponent(report.chat_id)}${report.company_id ? `&company_id=${encodeURIComponent(report.company_id)}` : ''}&date=all`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium transition shadow-2xs"
-                            title="เปิดดูบทสนทนานี้ในหน้าแชต"
-                          >
-                            <span>เปิดแชต</span>
-                            <ExternalLink size={10} />
-                          </Link>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
+                          <FileEdit size={15} />
+                        </button>
+                        <Link
+                          href={`/chats?open=${encodeURIComponent(report.chat_id)}${report.company_id ? `&company_id=${encodeURIComponent(report.company_id)}` : ''}&date=all`}
+                          className="h-8 w-8 inline-flex items-center justify-center rounded-lg bg-brand-600 hover:bg-brand-700 text-white transition"
+                          aria-label="เปิดแชต"
+                          title="เปิดแชต"
+                        >
+                          <MessageSquare size={15} />
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-        </div>
+        )}
       </div>
 
       {/* 5. Developer Notes Modal */}
@@ -588,6 +565,8 @@ export default function UserIssuesPage() {
                 className="w-full text-xs p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950 text-neutral-800 dark:text-neutral-200 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition resize-none leading-relaxed"
               />
             </div>
+
+            {saveError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{saveError}</p>}
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-100 dark:border-neutral-800">
               <button

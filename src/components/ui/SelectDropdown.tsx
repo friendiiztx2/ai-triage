@@ -22,6 +22,8 @@ export interface SelectDropdownProps {
   size?: 'sm' | 'md';
   icon?: React.ReactNode;
   align?: 'left' | 'right';
+  /** Show only the chosen option's icon; the tooltip names it (needs icons, and text labels, on the options) */
+  iconOnly?: boolean;
   'aria-label'?: string;
 }
 
@@ -36,25 +38,31 @@ export default function SelectDropdown({
   size = 'sm',
   icon,
   align = 'left',
+  iconOnly = false,
   'aria-label': ariaLabel,
 }: SelectDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [coords, setCoords] = useState<{ top: number; left: number; right: number; width: number } | null>(null);
+  const [coords, setCoords] = useState<{ top: number; bottom: number; openUp: boolean; left: number; right: number; width: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const selectedOption = options.find((opt) => opt.value === value);
+
+  const menuHeight = options.length * 32 + 12;
 
   const updatePosition = useCallback(() => {
     if (!containerRef.current || typeof window === 'undefined') return;
     const rect = containerRef.current.getBoundingClientRect();
     setCoords({
       top: rect.bottom + 6,
+      bottom: window.innerHeight - rect.top + 6,
+      // Near the bottom of the screen the menu (max-h-64) would be cut off, so it opens upwards
+      openUp: window.innerHeight - rect.bottom < Math.min(menuHeight, 256) + 16 && rect.top > window.innerHeight - rect.bottom,
       left: rect.left,
       right: window.innerWidth - rect.right,
       width: rect.width,
     });
-  }, []);
+  }, [menuHeight]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -101,7 +109,8 @@ export default function SelectDropdown({
             role="listbox"
             style={{
               position: 'fixed',
-              top: `${coords.top}px`,
+              top: coords.openUp ? undefined : `${coords.top}px`,
+              bottom: coords.openUp ? `${coords.bottom}px` : undefined,
               left: align === 'right' ? undefined : `${coords.left}px`,
               right: align === 'right' ? `${coords.right}px` : undefined,
               minWidth: `${coords.width}px`,
@@ -146,11 +155,12 @@ export default function SelectDropdown({
       : null;
 
   return (
-    <div ref={containerRef} className={`relative inline-block text-left w-full ${isOpen ? 'z-[100]' : 'z-auto'}`}>
+    <div ref={containerRef} className={`relative inline-block text-left ${iconOnly ? 'w-auto' : 'w-full'} ${isOpen ? 'z-[100]' : 'z-auto'}`}>
       <button
         type="button"
         disabled={disabled}
-        aria-label={ariaLabel}
+        aria-label={iconOnly ? [ariaLabel, selectedOption?.label].filter(Boolean).join(': ') : ariaLabel}
+        title={iconOnly && typeof selectedOption?.label === 'string' ? selectedOption.label : undefined}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         onClick={() => {
@@ -158,8 +168,11 @@ export default function SelectDropdown({
           if (!isOpen) updatePosition();
           setIsOpen((prev) => !prev);
         }}
-        className={`w-full flex items-center justify-between gap-1.5 rounded-lg border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-50/80 dark:hover:bg-neutral-800/80 focus:outline-none focus:border-brand-600/70 dark:focus:border-brand-300/70 shadow-2xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${sizeClasses} ${className}`}
+        className={iconOnly
+          ? `h-8 w-8 flex items-center justify-center rounded-lg border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${className}`
+          : `w-full flex items-center justify-between gap-1.5 rounded-lg border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-50/80 dark:hover:bg-neutral-800/80 focus:outline-none focus:border-brand-600/70 dark:focus:border-brand-300/70 shadow-2xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${sizeClasses} ${className}`}
       >
+        {iconOnly ? selectedOption?.icon : (<>
         <div className="flex items-center gap-1.5 truncate">
           {icon && <span className="text-neutral-400 shrink-0">{icon}</span>}
           {selectedOption ? (
@@ -179,6 +192,7 @@ export default function SelectDropdown({
             isOpen ? 'rotate-180 text-neutral-600 dark:text-neutral-300' : ''
           }`}
         />
+        </>)}
       </button>
 
       {dropdownMenu}

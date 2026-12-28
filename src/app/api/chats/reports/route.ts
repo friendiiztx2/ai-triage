@@ -113,21 +113,36 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'id is required' }, { status: 400 });
     }
 
-    const updatePayload: any = {
-      updated_at: new Date().toISOString(),
-    };
-    if (status) updatePayload.status = status;
-    if (developer_notes !== undefined) updatePayload.developer_notes = developer_notes;
+    if (status && !['pending', 'investigating', 'resolved', 'ignored'].includes(status)) {
+      return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
+    }
 
-    // 1. Try updating ai_feedback_reports
-    const { error: updateError } = await supabase
+    // 1. Save where the report is stored: ai_feedback_reports, or activity_logs while that table doesn't exist (same as GET)
+    const changes: any = {};
+    if (status) changes.status = status;
+    if (developer_notes !== undefined) changes.developer_notes = developer_notes;
+
+    const { data: updated, error: updateError } = await supabase
       .from('ai_feedback_reports')
-      .update(updatePayload)
-      .eq('id', id);
+      .update({ ...changes, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('id');
 
-    if (updateError) {
-      // If table doesn't exist or ID isn't found in ai_feedback_reports, try activity_logs
-      console.warn('[Reports API PATCH] Fallback update to activity_logs:', updateError.message);
+    if (updateError || !updated?.length) {
+      const { data: log, error: logError } = await supabase
+        .from('activity_logs')
+        .select('id, details')
+        .eq('id', id)
+        .eq('action_type', 'REPORT_AI_INACCURACY')
+        .maybeSingle();
+      if (logError) throw logError;
+      if (!log) return NextResponse.json({ error: 'ไม่พบรายงานนี้' }, { status: 404 });
+
+      const { error: saveError } = await supabase
+        .from('activity_logs')
+        .update({ details: { ...log.details, ...changes } })
+        .eq('id', id);
+      if (saveError) throw saveError;
     }
 
     // 2. Log activity

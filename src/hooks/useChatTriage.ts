@@ -135,7 +135,7 @@ export function useChatTriage({ chat, userProfile, onSaved, language }: UseChatT
       }
       if (chat?.customer_id) {
         try {
-          const custRes = await fetch('/api/customers?customer_id=' + chat.customer_id);
+          const custRes = await fetch('/api/customers?customer_id=' + encodeURIComponent(chat.customer_id));
           if (custRes.ok && isMounted) {
             const cust = await custRes.json();
             if (cust) setCustomerInfo(cust);

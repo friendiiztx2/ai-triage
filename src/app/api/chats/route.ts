@@ -164,6 +164,7 @@ export async function GET(request: NextRequest) {
       const limit = Math.min(2000, Math.max(1, Number(request.nextUrl.searchParams.get('limit') || 1000)));
       const offset = Math.max(0, Number(request.nextUrl.searchParams.get('offset') || 0));
       const search = request.nextUrl.searchParams.get('search');
+      const customerId = request.nextUrl.searchParams.get('customer_id');
       const startDate = request.nextUrl.searchParams.get('start_date');
       const endDate = request.nextUrl.searchParams.get('end_date');
 
@@ -179,6 +180,10 @@ export async function GET(request: NextRequest) {
 
       if (companyId && companyId !== 'all') {
         listQuery = listQuery.eq('company_id', companyId);
+      }
+
+      if (customerId) {
+        listQuery = listQuery.eq('customer_id', customerId);
       }
 
       if (startDate) {
