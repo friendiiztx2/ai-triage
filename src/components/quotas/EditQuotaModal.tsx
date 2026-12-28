@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { X, Save, Loader2, AlertCircle, Sliders, Infinity, Sparkles, Check } from 'lucide-react';
+import { PACKAGES, QUOTA_UNIT_TEXT, packagePriceLabel, type SiftPackage } from '@/lib/packages';
 
 interface EditQuotaModalProps {
   isOpen: boolean;
@@ -14,41 +15,8 @@ interface EditQuotaModalProps {
   } | null;
 }
 
-const PACKAGES = [
-  {
-    plan: 'Starter',
-    badge: 'ทีมขนาดเล็ก',
-    value: 20000,
-    label: '20,000 แชต',
-    price: '฿8,000 / เดือน',
-    isUnlimited: false,
-  },
-  {
-    plan: 'Pro',
-    badge: 'ยอดนิยม',
-    popular: true,
-    value: 50000,
-    label: '50,000 แชต',
-    price: '฿15,000 / เดือน',
-    isUnlimited: false,
-  },
-  {
-    plan: 'Enterprise',
-    badge: 'องค์กรใหญ่',
-    value: 120000,
-    label: '120,000 แชต',
-    price: '฿28,000 / เดือน',
-    isUnlimited: false,
-  },
-  {
-    plan: 'Custom',
-    badge: 'On-Premise',
-    value: -1,
-    label: 'ไม่จำกัด',
-    price: 'ติดต่อฝ่ายขาย',
-    isUnlimited: true,
-  },
-];
+const telegramText = (groups: number | null) =>
+  groups === null ? 'ไม่จำกัดกลุ่ม' : groups === 0 ? 'ไม่รวม (บอตหยุดตอบคำถามในกลุ่ม)' : `${groups} กลุ่ม`;
 
 export default function EditQuotaModal({
   isOpen,
@@ -77,14 +45,9 @@ export default function EditQuotaModal({
 
   if (!isOpen || !company) return null;
 
-  const handleSelectPackage = (pkg: typeof PACKAGES[0]) => {
-    if (pkg.isUnlimited) {
-      setIsUnlimited(true);
-      setQuota('-1');
-    } else {
-      setIsUnlimited(false);
-      setQuota(String(pkg.value));
-    }
+  const handleSelectPackage = (pkg: SiftPackage) => {
+    setIsUnlimited(pkg.quota === -1);
+    setQuota(String(pkg.quota));
     setErrorMsg('');
   };
 
@@ -167,13 +130,13 @@ export default function EditQuotaModal({
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {PACKAGES.map((pkg) => {
-                const isSelected = pkg.isUnlimited
+                const isSelected = pkg.quota === -1
                   ? isUnlimited
-                  : !isUnlimited && Number(quota) === pkg.value;
+                  : !isUnlimited && Number(quota) === pkg.quota;
 
                 return (
                   <button
-                    key={pkg.plan}
+                    key={pkg.id}
                     type="button"
                     onClick={() => handleSelectPackage(pkg)}
                     className={`relative p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
@@ -191,23 +154,25 @@ export default function EditQuotaModal({
                     <div className="space-y-0.5">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-neutral-900 dark:text-white">
-                          {pkg.plan}
+                          {pkg.name}
                         </span>
                         {isSelected && <Check size={12} className="text-brand-600 dark:text-brand-400" />}
                       </div>
                       <div className="text-[13px] font-extrabold font-mono text-neutral-900 dark:text-white">
-                        {pkg.label}
+                        {pkg.quota === -1 ? 'ไม่จำกัด' : `${pkg.quota.toLocaleString()} แชต`}
                       </div>
                     </div>
 
                     <div className="text-xs text-neutral-400 mt-2 truncate">
-                      {pkg.price}
+                      {packagePriceLabel(pkg)}
                     </div>
                   </button>
                 );
               })}
             </div>
           </div>
+
+          <p className="text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">{QUOTA_UNIT_TEXT.th}</p>
 
           {/* Quota Input / Unlimited View */}
           <div className="space-y-1.5 pt-1">
@@ -271,11 +236,7 @@ export default function EditQuotaModal({
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
             บอตจะใช้โควต้าใหม่ทันที และสิทธิ์ใช้บอตใน Telegram จะเปลี่ยนเป็น{' '}
             <strong>
-              {isUnlimited
-                ? 'ไม่จำกัดกลุ่ม'
-                : ({ 20000: 'ไม่รวม (บอตหยุดตอบคำถามในกลุ่ม)', 50000: '1 กลุ่ม', 120000: '3 กลุ่ม' } as Record<number, string>)[
-                    Number(quota)
-                  ] ?? 'ไม่จำกัดกลุ่ม'}
+              {telegramText(isUnlimited ? null : PACKAGES.find((pkg) => pkg.quota === Number(quota))?.telegramGroups ?? null)}
             </strong>
           </p>
 

@@ -14,6 +14,7 @@ import {
   Infinity as InfinityIcon,
   AlertCircle,
 } from 'lucide-react';
+import { PACKAGES, QUOTA_UNIT_TEXT, packagePriceLabel } from '@/lib/packages';
 import CompanyRegistrationSuccessView, {
   OnboardingSuccessData,
 } from './CompanyRegistrationSuccessView';
@@ -25,61 +26,22 @@ interface AddCompanyModalProps {
   language?: 'th' | 'en';
 }
 
-interface PackageOption {
-  id: 'starter' | 'pro' | 'enterprise' | 'custom';
-  name: string;
-  quota: number;
-  quotaLabel: string;
-  priceLabel: string;
-  telegramAllowance: string;
-  includesTelegram: boolean;
-  popular?: boolean;
-  description: string;
-}
+// Prices and quotas come from lib/packages; only the sales wording is here
+const PACKAGE_TEXT = {
+  starter: { telegram: 'ไม่รวม AI Telegram Bot', description: 'เหมาะสำหรับธุรกิจเริ่มต้น คัดกรองแชตอัตโนมัติพร้อมแดชบอร์ดพื้นฐาน' },
+  pro: { telegram: 'รองรับ Telegram 1 กลุ่ม', description: 'แพ็กเกจยอดนิยม ครบทุกฟีเจอร์ AI Triage พร้อมแจ้งเตือนเคสด่วนเข้า Telegram' },
+  enterprise: { telegram: 'รองรับ Telegram สูงสุด 3 กลุ่ม', description: 'รองรับปริมาณแชตสูง แยกกลุ่มแจ้งเตือนตามแผนก พร้อมดูแลระดับองค์กร' },
+  custom: { telegram: 'ไม่จำกัดกลุ่มแจ้งเตือน', description: 'ออกแบบเฉพาะสำหรับองค์กรขนาดใหญ่ หรือใช้งานหลายแบรนด์แบบไร้ขีดจำกัด' },
+};
 
-const PACKAGE_OPTIONS: PackageOption[] = [
-  {
-    id: 'starter',
-    name: 'Starter',
-    quota: 20000,
-    quotaLabel: '20,000 แชต / เดือน',
-    priceLabel: '฿8,000 / เดือน',
-    telegramAllowance: 'ไม่รวม AI Telegram Bot',
-    includesTelegram: false,
-    description: 'เหมาะสำหรับธุรกิจเริ่มต้น คัดกรองแชตอัตโนมัติพร้อมแดชบอร์ดพื้นฐาน',
-  },
-  {
-    id: 'pro',
-    name: 'Pro',
-    quota: 50000,
-    quotaLabel: '50,000 แชต / เดือน',
-    priceLabel: '฿15,000 / เดือน',
-    telegramAllowance: 'รองรับ Telegram 1 กลุ่ม',
-    includesTelegram: true,
-    popular: true,
-    description: 'แพ็กเกจยอดนิยม ครบทุกฟีเจอร์ AI Triage พร้อมแจ้งเตือนเคสด่วนเข้า Telegram',
-  },
-  {
-    id: 'enterprise',
-    name: 'Enterprise',
-    quota: 120000,
-    quotaLabel: '120,000 แชต / เดือน',
-    priceLabel: '฿28,000 / เดือน',
-    telegramAllowance: 'รองรับ Telegram สูงสุด 3 กลุ่ม',
-    includesTelegram: true,
-    description: 'รองรับปริมาณแชตสูง แยกกลุ่มแจ้งเตือนตามแผนก พร้อมดูแลระดับองค์กร',
-  },
-  {
-    id: 'custom',
-    name: 'Custom',
-    quota: -1,
-    quotaLabel: 'ไม่จำกัดจำนวนแชต',
-    priceLabel: 'ราคาตามตกลง',
-    telegramAllowance: 'ไม่จำกัดกลุ่มแจ้งเตือน',
-    includesTelegram: true,
-    description: 'ออกแบบเฉพาะสำหรับองค์กรขนาดใหญ่ หรือใช้งานหลายแบรนด์แบบไร้ขีดจำกัด',
-  },
-];
+const PACKAGE_OPTIONS = PACKAGES.map((pkg) => ({
+  ...pkg,
+  quotaLabel: pkg.quota === -1 ? 'ไม่จำกัดจำนวนแชต' : `${pkg.quota.toLocaleString('en-US')} แชต / เดือน`,
+  priceLabel: packagePriceLabel(pkg),
+  telegramAllowance: PACKAGE_TEXT[pkg.id].telegram,
+  includesTelegram: pkg.telegramGroups !== 0,
+  description: PACKAGE_TEXT[pkg.id].description,
+}));
 
 function generateRandomPassword() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
@@ -423,11 +385,12 @@ export default function AddCompanyModal({
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="font-bold text-neutral-900 dark:text-white text-sm">
-                        เลือกแพ็กเกจและโควต้าข้อความรายเดือน
+                        เลือกแพ็กเกจและโควต้ารายเดือน
                       </h3>
                       <p className="text-xs text-neutral-500 dark:text-neutral-400">
                         กำหนดโควต้าเริ่มต้นให้บริษัท <b>{name}</b> (สามารถปรับเปลี่ยนภายหลังได้ที่เมนูโควต้าการใช้งาน)
                       </p>
+                      <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{QUOTA_UNIT_TEXT.th}</p>
                     </div>
                   </div>
 

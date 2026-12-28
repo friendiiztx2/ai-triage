@@ -36,6 +36,7 @@ import {
 import EditQuotaModal from '@/components/quotas/EditQuotaModal';
 import MonthPicker from '@/components/ui/MonthPicker';
 import { useLanguage } from '@/components/LanguageContext';
+import { QUOTA_UNIT_TEXT } from '@/lib/packages';
 
 interface CompanyOverviewItem {
   id: string;
@@ -542,6 +543,10 @@ export default function UsageQuotasPage() {
         </div>
       </div>
 
+      <p className="text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+        {language === 'th' ? QUOTA_UNIT_TEXT.th : QUOTA_UNIT_TEXT.en}
+      </p>
+
       {/* 4. 4 Key KPI Cards */}
       <div className="grid grid-cols-4 sm:grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-4">
         {/* Card 1: Used Messages */}
@@ -596,7 +601,7 @@ export default function UsageQuotasPage() {
               ? (language === 'th' ? 'ไม่จำกัดโควต้าต่อวัน' : 'No daily limit')
               : (language === 'th'
                   ? `เกณฑ์แนะนำ: ~${Math.round(monthlyQuota / (data?.totalDaysInMonth || 30)).toLocaleString()} แชต/วัน`
-                  : `Target: ~${Math.round(monthlyQuota / (data?.totalDaysInMonth || 30)).toLocaleString()} messages/day`)}
+                  : `Target: ~${Math.round(monthlyQuota / (data?.totalDaysInMonth || 30)).toLocaleString()} chats/day`)}
           </p>
         </div>
 
